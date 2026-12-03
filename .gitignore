@@ -1,0 +1,6 @@
+/ai_module/.venv/
+/.env
+/.env.*
+!/.env.example
+*.ini
+/.vscode/mcp.json
