@@ -1,0 +1,17 @@
+.git
+.agents
+.codex
+.vscode
+**/.env*
+**/*.ini
+!deploy/smartbook.ini
+**/*.bak
+**/*.bacpac
+**/*.mdf
+**/*.ldf
+**/*.pem
+**/*.key
+ai_module/.venv
+**/__pycache__
+assets/user-avatars
+assets/images/bidv-transfer-qr.png

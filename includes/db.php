@@ -5,7 +5,9 @@ $dbServer = getenv('SMART_BOOKSTORE_DB_SERVER') ?: 'localhost';
 $dbName = getenv('SMART_BOOKSTORE_DB_NAME') ?: 'smart_bookstore';
 $dbUser = getenv('SMART_BOOKSTORE_DB_USER');
 $dbPassword = getenv('SMART_BOOKSTORE_DB_PASSWORD');
-$dbDsn = 'sqlsrv:Server=' . $dbServer . ';Database=' . $dbName . ';TrustServerCertificate=1';
+$onRender = getenv('RENDER') === 'true';
+$dbDsn = 'sqlsrv:Server=' . $dbServer . ';Database=' . $dbName
+    . ($onRender ? ';Encrypt=1;TrustServerCertificate=0;LoginTimeout=5' : ';TrustServerCertificate=1');
 $dbOptions = [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

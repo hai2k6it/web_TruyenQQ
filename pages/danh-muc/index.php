@@ -93,6 +93,27 @@ if (!$invalidPriceRange) {
 }
 $hasFilters = $categorySlug !== '' || $priceMin !== false || $priceMax !== false || $sort !== 'newest';
 $searchSuggestions = !$invalidPriceRange && $totalProducts === 0 && $search !== '' ? catalogSearchSuggestions($pdo, $search) : [];
+$replacementProducts = [];
+if (!$invalidPriceRange && $search !== '' && $products === []) {
+    $candidateIds = [];
+    if ($categorySlug !== '') {
+        $categoryLookup = $pdo->prepare('SELECT category_id FROM categories WHERE slug = :slug');
+        $categoryLookup->execute([':slug' => $categorySlug]);
+        $candidateIds = array_map('intval', array_column($categoryLookup->fetchAll(PDO::FETCH_ASSOC), 'category_id'));
+    }
+    if (!$candidateIds) {
+        $term = catalogSearchPattern($search);
+        $categoryLookup = $pdo->prepare("SELECT DISTINCT TOP (3) c.category_id FROM categories c LEFT JOIN products p ON p.category_id=c.category_id AND p.status='active' WHERE " . catalogSearchField('c.name') . " LIKE :category_term ESCAPE '~' OR " . catalogSearchField('p.tags') . " LIKE :tag_term ESCAPE '~' OR " . catalogSearchField('p.title') . " LIKE :title_term ESCAPE '~'");
+        $categoryLookup->execute([':category_term' => $term, ':tag_term' => $term, ':title_term' => $term]);
+        $candidateIds = array_map('intval', array_column($categoryLookup->fetchAll(PDO::FETCH_ASSOC), 'category_id'));
+    }
+    if ($candidateIds) {
+        $slots = implode(',', array_fill(0, count($candidateIds), '?'));
+        $alternativeQuery = $pdo->prepare("SELECT TOP (12) p.product_id,p.title,p.author,p.price,p.stock,p.image_url,c.name AS category_name FROM products p INNER JOIN categories c ON c.category_id=p.category_id WHERE p.status='active' AND p.stock>0 AND p.category_id IN ($slots) ORDER BY p.created_at DESC,p.product_id DESC");
+        $alternativeQuery->execute($candidateIds);
+        $replacementProducts = $alternativeQuery->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
 $pageQuery = [];
 if ($search !== '') $pageQuery['q'] = $search;
 if ($categorySlug !== '') $pageQuery['category'] = $categorySlug;
@@ -160,6 +181,14 @@ $imagePath = static function ($image): string {
             </ul>
         <?php else: ?>
             <p class="text-secondary">Bạn có thể thử một phần tên truyện, tên tác giả hoặc tên thể loại.</p>
+        <?php endif; ?>
+        <?php if ($replacementProducts !== []): ?>
+            <h2 class="h5 mt-4">Truyện cùng thể loại còn trong kho</h2>
+            <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-3 text-start">
+                <?php foreach ($replacementProducts as $alternative): ?>
+                    <div class="col"><article class="card h-100 border-0 shadow-sm overflow-hidden"><a href="detail.php?id=<?= (int) $alternative['product_id'] ?>"><img src="<?= $escape($imagePath($alternative['image_url'])) ?>" class="card-img-top" alt="Bìa <?= $escape($alternative['title']) ?>" style="aspect-ratio:3/4;object-fit:cover" loading="lazy"></a><div class="card-body p-2"><small class="text-secondary"><?= $escape($alternative['category_name']) ?></small><a class="d-block fw-semibold text-dark text-decoration-none" href="detail.php?id=<?= (int) $alternative['product_id'] ?>"><?= $escape($alternative['title']) ?></a><small><?= number_format((int) $alternative['price'], 0, ',', '.') ?> đ</small></div></article></div>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
         <a class="btn btn-outline-primary" href="index.php">Xem tất cả sách và truyện</a>
     </div>

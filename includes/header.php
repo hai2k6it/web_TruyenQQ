@@ -29,7 +29,7 @@ $headerCartCount = is_array($_SESSION['cart'] ?? null) ? array_sum(array_map('in
 $documentRoot = realpath($_SERVER['DOCUMENT_ROOT'] ?? '');
 $projectRoot = realpath(dirname(__DIR__));
 $appBasePath = '';
-if ($documentRoot !== false && $projectRoot !== false && str_starts_with($projectRoot, $documentRoot)) {
+if ($documentRoot !== false && $projectRoot !== false && str_starts_with($projectRoot, rtrim($documentRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
     $appBasePath = '/' . trim(str_replace(DIRECTORY_SEPARATOR, '/', substr($projectRoot, strlen($documentRoot))), '/');
 }
 ?>
@@ -82,10 +82,11 @@ if ($documentRoot !== false && $projectRoot !== false && str_starts_with($projec
                     <?php endforeach; ?>
                 </ul>
             </div>
-            <form class="slime-search" action="<?= $headerEscape($appBasePath) ?>/index.php" method="get" role="search">
+            <form class="slime-search" action="<?= $headerEscape($appBasePath) ?>/index.php" method="get" role="search" autocomplete="off">
                 <label class="visually-hidden" for="siteBookSearch">Tìm sách và truyện</label>
-                <input id="siteBookSearch" type="search" name="q" maxlength="160" placeholder="Tìm sách, truyện, tác giả..." value="<?= $headerEscape(is_string($_GET['q'] ?? null) ? $_GET['q'] : '') ?>">
+                <input id="siteBookSearch" type="search" name="q" maxlength="160" placeholder="Tìm sách, truyện, tác giả..." value="<?= $headerEscape(is_string($_GET['q'] ?? null) ? $_GET['q'] : '') ?>" aria-controls="bookSearchSuggestions" aria-expanded="false">
                 <button type="submit" aria-label="Tìm kiếm"><i class="fa-solid fa-magnifying-glass"></i></button>
+                <div id="bookSearchSuggestions" class="book-search-suggestions" role="listbox" hidden></div>
             </form>
             <div class="slime-header-actions">
                 <button class="slime-icon-action theme-toggle" type="button" aria-label="Chuyển giao diện sáng tối" title="Chuyển giao diện sáng tối"><i class="fa-solid fa-moon" data-theme-icon></i><span class="visually-hidden">Giao diện</span></button>
@@ -118,4 +119,5 @@ if ($documentRoot !== false && $projectRoot !== false && str_starts_with($projec
         </div>
     </nav>
 </header>
+<script defer src="<?= $headerEscape($appBasePath) ?>/assets/js/search-suggestions.js"></script>
 <main class="container py-4">

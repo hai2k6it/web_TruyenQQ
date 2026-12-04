@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: smartbook-truyenqq
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health.php
+    envVars:
+      - key: SMART_BOOKSTORE_DB_SERVER
+        sync: false
+      - key: SMART_BOOKSTORE_DB_NAME
+        sync: false
+      - key: SMART_BOOKSTORE_DB_USER
+        sync: false
+      - key: SMART_BOOKSTORE_DB_PASSWORD
+        sync: false

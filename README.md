@@ -14,7 +14,7 @@ Website bán sách và truyện tranh viết bằng PHP, SQL Server, Bootstrap v
 
 | Biến | Mặc định |
 | --- | --- |
-| `SMART_BOOKSTORE_DB_SERVER` | `DESKTOP-NC78VN5` |
+| `SMART_BOOKSTORE_DB_SERVER` | `localhost` |
 | `SMART_BOOKSTORE_DB_NAME` | `smart_bookstore` |
 | `SMART_BOOKSTORE_DB_USER` | Đăng nhập Windows (Trusted Connection) |
 | `SMART_BOOKSTORE_DB_PASSWORD` | Rỗng |
@@ -42,6 +42,15 @@ Website bán sách và truyện tranh viết bằng PHP, SQL Server, Bootstrap v
    Migration cửa hàng cũng thêm trường ảnh đại diện `users.avatar_path`. Ảnh tải lên được lưu trong `assets/user-avatars/`.
 
 5. Mở `http://localhost/web_TruyenQQ/`.
+
+## Triển khai lên Render
+
+1. Chuẩn bị một SQL Server hoặc Azure SQL Database chạy trên cloud. Đưa schema và dữ liệu cần dùng từ `smart_bookstore` lên đó, gồm danh mục và sản phẩm. Nếu cơ sở dữ liệu đích chưa có các nâng cấp, chạy các migration ở trên với kết nối trỏ tới cơ sở dữ liệu đích. Ứng dụng dùng đăng nhập SQL và xác thực chứng chỉ TLS của máy chủ khi chạy trên Render.
+2. Trong Render, chọn **New → Blueprint**, kết nối repo `hai2k6it/web_TruyenQQ` và chọn nhánh có `render.yaml`. Blueprint tạo web service Docker ở Singapore với gói Free.
+3. Điền các biến `SMART_BOOKSTORE_DB_SERVER` (ví dụ `may-chu.database.windows.net,1433`), `SMART_BOOKSTORE_DB_NAME`, `SMART_BOOKSTORE_DB_USER` và `SMART_BOOKSTORE_DB_PASSWORD` trong Render. Nếu máy chủ SQL dùng tường lửa, cho phép các dải IP kết nối đi ra của dịch vụ trong mục **Connect → Outbound**. [Địa chỉ IP của Render](https://render.com/docs/outbound-ip-addresses)
+4. Sau khi triển khai, mở địa chỉ HTTPS do Render cấp. `/health.php` trả HTTP 200 khi ứng dụng truy cập được bảng sản phẩm và thể loại. Gợi ý sản phẩm theo nội dung dùng Python trong Docker. Chat theo danh mục dùng dữ liệu SQL Server. Nếu cần chatbot OpenAI, cấu hình thêm `SMARTBOOK_AI_PROVIDER=openai` và `OPENAI_API_KEY` trong Render.
+
+Render Free tạm ngủ sau 15 phút không có truy cập và tự khởi động khi có lượt mới. Dữ liệu phiên đăng nhập và ảnh đại diện lưu trong container có thể mất khi dịch vụ khởi động lại. SMTP qua Gmail bị chặn trên gói Free. Dữ liệu sách và đơn hàng lưu trong SQL Server trên cloud. [Giới hạn Render Free](https://render.com/docs/free)
 
 ## Tính năng giao diện và QR chuyển khoản
 

@@ -3,4 +3,5 @@
 /.env.*
 !/.env.example
 *.ini
+!/deploy/smartbook.ini
 /.vscode/mcp.json
