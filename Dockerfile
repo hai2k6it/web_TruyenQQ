@@ -6,9 +6,10 @@ RUN set -eux; \
     rm /tmp/microsoft-prod.deb; \
     apt-get update; \
     ACCEPT_EULA=Y apt-get install -y --no-install-recommends \
-        libgssapi-krb5-2 msodbcsql18 unixodbc-dev python3 python3-venv; \
+        libgssapi-krb5-2 libcurl4-openssl-dev msodbcsql18 unixodbc-dev python3 python3-venv; \
     pecl install pdo_sqlsrv-5.13.3; \
-    docker-php-ext-enable pdo_sqlsrv; \
+    docker-php-ext-install curl; \
+    docker-php-ext-enable pdo_sqlsrv curl; \
     python3 -m venv /opt/smartbook-python; \
     /opt/smartbook-python/bin/pip install --no-cache-dir --only-binary=:all: scikit-learn==1.6.1; \
     rm -rf /var/lib/apt/lists/* /tmp/pear

@@ -5,6 +5,7 @@ require_once dirname(__DIR__, 2) . '/includes/bootstrap.php';
 
 require_once dirname(__DIR__, 2) . '/includes/db.php';
 require_once dirname(__DIR__, 2) . '/includes/sepay.php';
+require_once dirname(__DIR__, 2) . '/includes/payos.php';
 
 if (!isset($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -37,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($recipientName === '' || mb_strlen($recipientName) > 120) $errors[] = 'Họ tên người nhận là bắt buộc (tối đa 120 ký tự).';
         if (!preg_match('/^[0-9+(). -]{7,30}$/', $recipientPhone)) $errors[] = 'Số điện thoại người nhận không hợp lệ.';
         if ($shippingAddress === '' || mb_strlen($shippingAddress) > 500) $errors[] = 'Địa chỉ giao hàng là bắt buộc (tối đa 500 ký tự).';
-        if (!in_array($paymentMethod, ['cod', 'bank_transfer'], true)) $errors[] = 'Phương thức thanh toán không hợp lệ.';
+        if (!in_array($paymentMethod, ['cod', 'bank_transfer', 'payos'], true)) $errors[] = 'Phương thức thanh toán không hợp lệ.';
         if ($errors !== []) {
             // Keep validated form data visible and let the customer correct it.
         } else {
@@ -79,8 +80,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            $payosData = null;
+            if ($paymentMethod === 'payos') {
+                $payosData = payos_create_payment_link($orderId, $total, $recipientName, $recipientPhone, $items);
+                $payosUpdate = $pdo->prepare('UPDATE dbo.orders SET payos_payment_link_id=:link_id, payos_checkout_url=:checkout_url, payos_qr_code=:qr_code WHERE order_id=:order_id');
+                $payosUpdate->execute([
+                    ':link_id' => (string) $payosData['paymentLinkId'],
+                    ':checkout_url' => (string) $payosData['checkoutUrl'],
+                    ':qr_code' => (string) ($payosData['qrCode'] ?? ''),
+                    ':order_id' => $orderId,
+                ]);
+            }
+
             $pdo->commit();
             $_SESSION['cart'] = [];
+            if ($paymentMethod === 'payos' && is_array($payosData)) {
+                header('Location: ' . $payosData['checkoutUrl'], true, 303);
+                exit;
+            }
             $_SESSION['checkout_success'] = 'Đặt hàng thành công. Mã đơn hàng: ' . $orderId;
             $_SESSION['checkout_order'] = ['id' => $orderId, 'total' => $total, 'payment' => $paymentMethod, 'sepay_account' => $sepayAccount];
             header('Location: checkout.php');
@@ -193,7 +210,7 @@ $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QU
             <div class="d-flex justify-content-between fs-5 mt-3"><span>Tổng thanh toán</span><strong class="text-danger"><?= number_format($total, 0, ',', '.') ?> đ</strong></div>
         </div></div>
         <div class="col-lg-5"><div class="bg-white rounded-3 p-4 shadow-sm"><h2 class="h5">Thông tin giao hàng</h2>
-            <form method="post"><input type="hidden" name="csrf_token" value="<?= $escape($_SESSION['csrf_token']) ?>"><label class="form-label" for="recipientName">Người nhận</label><input class="form-control mb-3" id="recipientName" name="recipient_name" maxlength="120" required value="<?= $escape($recipientName) ?>"><label class="form-label" for="recipientPhone">Số điện thoại</label><input class="form-control mb-3" id="recipientPhone" name="recipient_phone" maxlength="30" required value="<?= $escape($recipientPhone) ?>"><label class="form-label" for="shippingAddress">Địa chỉ giao hàng</label><textarea class="form-control mb-3" id="shippingAddress" name="shipping_address" maxlength="500" rows="3" required><?= $escape($shippingAddress) ?></textarea><label class="form-label" for="paymentMethod">Thanh toán</label><select class="form-select mb-3" id="paymentMethod" name="payment_method"><option value="cod" <?= $paymentMethod === 'cod' ? 'selected' : '' ?>>Thanh toán khi nhận hàng (COD)</option><option value="bank_transfer" <?= $paymentMethod === 'bank_transfer' ? 'selected' : '' ?>>Chuyển khoản ngân hàng</option></select><button class="btn btn-primary w-100" type="submit" <?= $summary === [] ? 'disabled' : '' ?>>Đặt hàng</button></form>
+            <form method="post"><input type="hidden" name="csrf_token" value="<?= $escape($_SESSION['csrf_token']) ?>"><label class="form-label" for="recipientName">Người nhận</label><input class="form-control mb-3" id="recipientName" name="recipient_name" maxlength="120" required value="<?= $escape($recipientName) ?>"><label class="form-label" for="recipientPhone">Số điện thoại</label><input class="form-control mb-3" id="recipientPhone" name="recipient_phone" maxlength="30" required value="<?= $escape($recipientPhone) ?>"><label class="form-label" for="shippingAddress">Địa chỉ giao hàng</label><textarea class="form-control mb-3" id="shippingAddress" name="shipping_address" maxlength="500" rows="3" required><?= $escape($shippingAddress) ?></textarea><label class="form-label" for="paymentMethod">Thanh toán</label><select class="form-select mb-3" id="paymentMethod" name="payment_method"><option value="cod" <?= $paymentMethod === 'cod' ? 'selected' : '' ?>>Thanh toán khi nhận hàng (COD)</option><option value="bank_transfer" <?= $paymentMethod === 'bank_transfer' ? 'selected' : '' ?>>Chuyển khoản ngân hàng</option><option value="payos" <?= $paymentMethod === 'payos' ? 'selected' : '' ?>>Thanh toán online qua PayOS (QR/ngân hàng)</option></select><button class="btn btn-primary w-100" type="submit" <?= $summary === [] ? 'disabled' : '' ?>>Đặt hàng</button></form>
         </div></div>
     </div>
 <?php endif; ?>

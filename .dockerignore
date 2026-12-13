@@ -1,5 +1,6 @@
 .git
 .agents
+.codex-staging
 .codex
 .vscode
 **/.env*
@@ -15,3 +16,5 @@ ai_module/.venv
 **/__pycache__
 assets/user-avatars
 assets/images/bidv-transfer-qr.png
+assets/images/5661e8da627104147b5c3e11af254e39.png
+assets/images/6aa579c47ced739cb3326fe3660b9d61.png
