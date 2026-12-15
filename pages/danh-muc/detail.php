@@ -35,7 +35,7 @@ if ($product !== null && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['actio
     if ($rating === false) $reviewErrors[] = 'Điểm đánh giá phải từ 1 đến 5 sao.';
     if ($comment === '' || mb_strlen($comment) > 1000) $reviewErrors[] = 'Nhận xét cần có nội dung và tối đa 1000 ký tự.';
     if ($reviewErrors === []) {
-        $purchase = $pdo->prepare("SELECT TOP (1) o.order_id FROM orders o INNER JOIN order_items oi ON oi.order_id=o.order_id WHERE o.user_id=:user_id AND oi.product_id=:product_id AND o.status='completed' ORDER BY o.created_at DESC");
+        $purchase = $pdo->prepare("SELECT o.order_id FROM orders o INNER JOIN order_items oi ON oi.order_id=o.order_id WHERE o.user_id=:user_id AND oi.product_id=:product_id AND o.status='completed' ORDER BY o.created_at DESC OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY");
         $purchase->execute([':user_id'=>$reviewUserId, ':product_id'=>(int)$product['product_id']]);
         $completedOrderId = (int) $purchase->fetchColumn();
         if (!$completedOrderId) {
@@ -51,8 +51,8 @@ if ($product !== null && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['actio
         }
     }
 }
-$reviewsAvailable = (bool) $pdo->query("SELECT CASE WHEN OBJECT_ID('dbo.product_reviews', 'U') IS NULL THEN 0 ELSE 1 END")->fetchColumn();
-$reviewStatement = $product !== null && $reviewsAvailable ? $pdo->prepare("SELECT r.rating,r.comment,r.created_at,u.fullname FROM dbo.product_reviews r INNER JOIN dbo.users u ON u.user_id=r.user_id WHERE r.product_id=:id AND r.status='visible' ORDER BY r.created_at DESC") : null;
+$reviewsAvailable = $pdo->query("SELECT to_regclass('public.product_reviews') IS NOT NULL")->fetchColumn();
+$reviewStatement = $product !== null && $reviewsAvailable ? $pdo->prepare("SELECT r.rating,r.comment,r.created_at,u.fullname FROM product_reviews r INNER JOIN users u ON u.user_id=r.user_id WHERE r.product_id=:id AND r.status='visible' ORDER BY r.created_at DESC") : null;
 if ($reviewStatement) $reviewStatement->execute([':id'=>(int)$product['product_id']]);
 $reviews = $reviewStatement ? $reviewStatement->fetchAll() : [];
 
@@ -74,7 +74,7 @@ if ($product === null): ?>
     $rankedByContent = $relatedProducts !== [];
 
     if ($relatedProducts === []) {
-        $relatedStatement = $pdo->prepare("SELECT TOP (6) product_id, title, author, price, stock, image_url FROM products WHERE category_id = :category AND product_id <> :id AND status = 'active' AND stock > 0 ORDER BY created_at DESC, product_id DESC");
+        $relatedStatement = $pdo->prepare("SELECT product_id, title, author, price, stock, image_url FROM products WHERE category_id = :category AND product_id <> :id AND status = 'active' AND stock > 0 ORDER BY created_at DESC, product_id DESC OFFSET 0 ROWS FETCH NEXT 6 ROWS ONLY");
         $relatedStatement->execute([':category' => $product['category_id'], ':id' => $product['product_id']]);
         $relatedProducts = $relatedStatement->fetchAll();
     }

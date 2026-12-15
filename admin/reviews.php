@@ -9,7 +9,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if(!$id||!in_array($status,['visible','hidden'],true)) $errors[]='Thông tin kiểm duyệt không hợp lệ.';
     else try{$save=$pdo->prepare('UPDATE product_reviews SET status=:status,moderated_at=SYSDATETIME(),moderated_by=:actor WHERE review_id=:id');$save->execute([':status'=>$status,':actor'=>(int)$_SESSION['user']['user_id'],':id'=>$id]);write_audit_log('review_moderated','review',(int)$id,['status'=>$status]);$_SESSION['admin_notice']='Đã cập nhật trạng thái đánh giá.';header('Location: reviews.php');exit;}catch(Throwable $e){$errors[]='Không thể cập nhật đánh giá. Hãy chạy migration trước.';}
 }
-$reviews=$pdo->query('SELECT TOP (200) r.review_id,r.rating,r.comment,r.status,r.created_at,u.fullname,p.title FROM product_reviews r INNER JOIN users u ON u.user_id=r.user_id INNER JOIN products p ON p.product_id=r.product_id ORDER BY CASE WHEN r.status=\'pending\' THEN 0 ELSE 1 END,r.created_at DESC')->fetchAll();
+$reviews=$pdo->query('SELECT r.review_id,r.rating,r.comment,r.status,r.created_at,u.fullname,p.title FROM product_reviews r INNER JOIN users u ON u.user_id=r.user_id INNER JOIN products p ON p.product_id=r.product_id ORDER BY CASE WHEN r.status=\'pending\' THEN 0 ELSE 1 END,r.created_at DESC OFFSET 0 ROWS FETCH NEXT 200 ROWS ONLY')->fetchAll();
 $pageTitle='Kiểm duyệt đánh giá';require __DIR__.'/../includes/header.php';$e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
 ?>
 <h1 class="h3 mb-3">Kiểm duyệt đánh giá</h1><nav class="nav nav-pills gap-2 mb-4"><a class="nav-link" href="index.php">Tổng quan</a><a class="nav-link" href="orders.php">Đơn hàng</a><a class="nav-link active" href="reviews.php">Đánh giá</a><a class="nav-link" href="audit.php">Nhật ký</a></nav>

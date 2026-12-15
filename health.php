@@ -6,7 +6,7 @@ header('Cache-Control: no-store');
 
 try {
     require __DIR__ . '/includes/db.php';
-    $statement = $pdo->query('SELECT TOP (0) p.product_id FROM dbo.products p INNER JOIN dbo.categories c ON c.category_id = p.category_id');
+    $statement = $pdo->query('SELECT p.product_id FROM products p INNER JOIN categories c ON c.category_id = p.category_id LIMIT 0');
     $statement->closeCursor();
     echo "OK\n";
 } catch (Throwable $exception) {

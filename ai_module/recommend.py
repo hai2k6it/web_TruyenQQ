@@ -1,36 +1,13 @@
 import json
-import os
 import sys
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 
-def connect_database():
-    import pyodbc
-
-    server = os.getenv("SMART_BOOKSTORE_DB_SERVER", "localhost")
-    database = os.getenv("SMART_BOOKSTORE_DB_NAME", "smart_bookstore")
-    username = os.getenv("SMART_BOOKSTORE_DB_USER", "")
-    password = os.getenv("SMART_BOOKSTORE_DB_PASSWORD", "")
-    driver = os.getenv("SMART_BOOKSTORE_ODBC_DRIVER", "ODBC Driver 18 for SQL Server")
-    if username:
-        connection_string = f"DRIVER={{{driver}}};SERVER={server};DATABASE={database};UID={username};PWD={password};TrustServerCertificate=yes"
-    else:
-        connection_string = f"DRIVER={{{driver}}};SERVER={server};DATABASE={database};Trusted_Connection=yes;TrustServerCertificate=yes"
-    return pyodbc.connect(connection_string, timeout=5)
-
-
-def read_catalog():
-    with connect_database() as connection:
-        cursor = connection.cursor()
-        cursor.execute("SELECT product_id, category_id, title, author, description, tags, price, stock FROM products WHERE status = 'active'")
-        fields = [field[0] for field in cursor.description]
-        return [dict(zip(fields, row)) for row in cursor.fetchall()]
-
-
 def recommend(product_id, limit=6, products=None):
-    products = read_catalog() if products is None else products
+    if products is None:
+        raise ValueError("Catalog data must be passed on standard input using --stdin.")
     target = next((item for item in products if int(item["product_id"]) == product_id), None)
     if target is None:
         return []

@@ -75,11 +75,11 @@ function send_payment_notice(array $settings, int $orderId, int $amount): bool
 
 function record_transfer_notice(PDO $pdo, int $orderId, int $userId, ?array $mailSettings): void
 {
-    $report = $pdo->prepare("UPDATE dbo.orders
-        SET transfer_reported_at = COALESCE(transfer_reported_at, SYSUTCDATETIME())
-        OUTPUT INSERTED.total_amount
+    $report = $pdo->prepare("UPDATE orders
+        SET transfer_reported_at = COALESCE(transfer_reported_at, CURRENT_TIMESTAMP)
         WHERE order_id = :order_id AND user_id = :user_id AND payment_method = 'bank_transfer'
-            AND status IN ('pending', 'processing') AND bank_paid_at IS NULL");
+            AND status IN ('pending', 'processing') AND bank_paid_at IS NULL
+        RETURNING total_amount");
     $report->execute([':order_id' => $orderId, ':user_id' => $userId]);
     $amount = $report->fetchColumn();
     $report->closeCursor();
@@ -90,15 +90,15 @@ function record_transfer_notice(PDO $pdo, int $orderId, int $userId, ?array $mai
         return;
     }
 
-    $claim = $pdo->prepare("UPDATE dbo.orders SET transfer_email_attempt_at = SYSUTCDATETIME()
+    $claim = $pdo->prepare("UPDATE orders SET transfer_email_attempt_at = CURRENT_TIMESTAMP
         WHERE order_id = :order_id AND transfer_email_sent_at IS NULL AND bank_paid_at IS NULL
             AND status IN ('pending', 'processing')
-            AND (transfer_email_attempt_at IS NULL OR transfer_email_attempt_at <= DATEADD(SECOND, -60, SYSUTCDATETIME()))");
+            AND (transfer_email_attempt_at IS NULL OR transfer_email_attempt_at <= CURRENT_TIMESTAMP - INTERVAL '60 seconds')");
     $claim->execute([':order_id' => $orderId]);
     if ($claim->rowCount() !== 1 || !send_payment_notice($mailSettings, $orderId, (int) $amount)) {
         return;
     }
 
-    $sent = $pdo->prepare('UPDATE dbo.orders SET transfer_email_sent_at = SYSUTCDATETIME() WHERE order_id = :order_id');
+    $sent = $pdo->prepare('UPDATE orders SET transfer_email_sent_at = CURRENT_TIMESTAMP WHERE order_id = :order_id');
     $sent->execute([':order_id' => $orderId]);
 }

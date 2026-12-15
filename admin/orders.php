@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->beginTransaction();
             if ($confirmPayment) {
-                $payment = $pdo->prepare("UPDATE dbo.orders SET bank_paid_at = SYSUTCDATETIME(), status = 'processing'
+                $payment = $pdo->prepare("UPDATE orders SET bank_paid_at = CURRENT_TIMESTAMP, status = 'processing'
                     WHERE order_id = :id AND payment_method = 'bank_transfer' AND status IN ('pending', 'processing')
                         AND bank_paid_at IS NULL");
                 $payment->execute([':id' => $orderId]);
@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: orders.php');
                 exit;
             }
-            $currentStatement = $pdo->prepare('SELECT status FROM orders WITH (UPDLOCK, ROWLOCK) WHERE order_id = :id');
+            $currentStatement = $pdo->prepare('SELECT status FROM orders WHERE order_id = :id FOR UPDATE');
             $currentStatement->execute([':id' => $orderId]);
             $currentStatus = $currentStatement->fetchColumn();
             $transitions = ['pending' => ['processing', 'cancelled'], 'processing' => ['completed', 'cancelled']];
@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Trạng thái đơn không thể chuyển theo luồng hiện tại.');
             }
             if ($newStatus === 'cancelled') {
-                $restore = $pdo->prepare('UPDATE p SET p.stock = p.stock + oi.quantity FROM products p INNER JOIN order_items oi ON oi.product_id = p.product_id WHERE oi.order_id = :id');
+                $restore = $pdo->prepare('UPDATE products AS p SET stock = p.stock + oi.quantity FROM order_items AS oi WHERE oi.product_id = p.product_id AND oi.order_id = :id');
                 $restore->execute([':id' => $orderId]);
             }
             $update = $pdo->prepare('UPDATE orders SET status = :status WHERE order_id = :id');
@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$orders = $pdo->query('SELECT TOP (100) o.order_id, o.user_id, o.total_amount, o.status, o.created_at, o.recipient_name, o.recipient_phone, o.shipping_address, o.payment_method, o.transfer_reported_at, o.bank_paid_at, o.sepay_transaction_id, u.fullname, u.email FROM orders o INNER JOIN users u ON u.user_id = o.user_id ORDER BY o.created_at DESC, o.order_id DESC')->fetchAll();
+$orders = $pdo->query('SELECT o.order_id, o.user_id, o.total_amount, o.status, o.created_at, o.recipient_name, o.recipient_phone, o.shipping_address, o.payment_method, o.transfer_reported_at, o.bank_paid_at, o.sepay_transaction_id, u.fullname, u.email FROM orders o INNER JOIN users u ON u.user_id = o.user_id ORDER BY o.created_at DESC, o.order_id DESC OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY')->fetchAll();
 $itemStatement = $pdo->prepare('SELECT oi.quantity, oi.price, p.title FROM order_items oi INNER JOIN products p ON p.product_id = oi.product_id WHERE oi.order_id = :id');
 foreach ($orders as &$order) {
     $itemStatement->execute([':id' => $order['order_id']]);

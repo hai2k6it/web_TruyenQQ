@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$productId || !$quantity) {
                     throw new RuntimeException('Giỏ hàng có sản phẩm hoặc số lượng không hợp lệ.');
                 }
-                $statement = $pdo->prepare("SELECT product_id, title, price, stock FROM products WITH (UPDLOCK, ROWLOCK) WHERE product_id = :id AND status = 'active'");
+                $statement = $pdo->prepare("SELECT product_id, title, price, stock FROM products WHERE product_id = :id AND status = 'active' FOR UPDATE");
                 $statement->execute([':id' => $productId]);
                 $product = $statement->fetch();
                 if (!$product || (int) $product['stock'] < $quantity) {
@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $sepayAccount = $paymentMethod === 'bank_transfer' && $total > 0 ? sepay_checkout_account() : null;
-            $orderStatement = $pdo->prepare('INSERT INTO orders (user_id, total_amount, status, recipient_name, recipient_phone, shipping_address, payment_method, sepay_virtual_account) OUTPUT INSERTED.order_id VALUES (:user_id, :total_amount, :status, :recipient_name, :recipient_phone, :shipping_address, :payment_method, :sepay_account)');
+            $orderStatement = $pdo->prepare('INSERT INTO orders (user_id, total_amount, status, recipient_name, recipient_phone, shipping_address, payment_method, sepay_virtual_account) VALUES (:user_id, :total_amount, :status, :recipient_name, :recipient_phone, :shipping_address, :payment_method, :sepay_account) RETURNING order_id');
             $orderStatement->execute([':user_id' => $userId, ':total_amount' => $total, ':status' => 'pending', ':recipient_name' => $recipientName, ':recipient_phone' => $recipientPhone, ':shipping_address' => $shippingAddress, ':payment_method' => $paymentMethod, ':sepay_account' => $sepayAccount]);
             $orderId = (int) $orderStatement->fetchColumn();
             if ($orderId < 1) {

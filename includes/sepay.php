@@ -34,21 +34,35 @@ function sepay_reconcile(PDO $pdo, array $event): string
         return 'ignored';
     }
 
-    $statement = $pdo->prepare("UPDATE dbo.orders
-        SET bank_paid_at = SYSUTCDATETIME(), sepay_transaction_id = :transaction_id, status = 'processing'
-        WHERE order_id = :order_id AND payment_method = 'bank_transfer' AND status IN ('pending', 'processing')
-            AND sepay_virtual_account = :account AND total_amount = :amount AND bank_paid_at IS NULL
-            AND NOT EXISTS (
-                SELECT 1 FROM dbo.orders WITH (UPDLOCK, HOLDLOCK) WHERE sepay_transaction_id = :seen_id
-            )");
-    $statement->execute([
-        ':transaction_id' => $transactionId,
-        ':order_id' => (int) $codes[1][0],
-        ':account' => $account,
-        ':amount' => $amount,
-        ':seen_id' => $transactionId,
-    ]);
-    return $statement->rowCount() === 1 ? 'paid' : 'unmatched_or_duplicate';
+    try {
+        $pdo->beginTransaction();
+        $duplicate = $pdo->prepare('SELECT order_id FROM orders WHERE sepay_transaction_id = :transaction_id LIMIT 1');
+        $duplicate->execute([':transaction_id' => $transactionId]);
+        if ($duplicate->fetchColumn() !== false) {
+            $pdo->rollBack();
+            return 'unmatched_or_duplicate';
+        }
+        $statement = $pdo->prepare("UPDATE orders
+            SET bank_paid_at = CURRENT_TIMESTAMP, sepay_transaction_id = :transaction_id, status = 'processing'
+            WHERE order_id = :order_id AND payment_method = 'bank_transfer' AND status IN ('pending', 'processing')
+                AND sepay_virtual_account = :account AND total_amount = :amount AND bank_paid_at IS NULL");
+        $statement->execute([
+            ':transaction_id' => $transactionId,
+            ':order_id' => (int) $codes[1][0],
+            ':account' => $account,
+            ':amount' => $amount,
+        ]);
+        $matched = $statement->rowCount() === 1;
+        $pdo->commit();
+        return $matched ? 'paid' : 'unmatched_or_duplicate';
+    } catch (PDOException $exception) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($exception->getCode() === '23505') return 'unmatched_or_duplicate';
+        throw $exception;
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $exception;
+    }
 }
 
 function sepay_vietqr_payload(string $account, int $amount, string $reference): string

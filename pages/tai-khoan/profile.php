@@ -70,13 +70,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $current = (string) ($_POST['current_password'] ?? '');
         $new = (string) ($_POST['new_password'] ?? '');
         $confirm = (string) ($_POST['confirm_password'] ?? '');
-        $check = $pdo->prepare('SELECT [password] FROM users WHERE user_id=:id'); $check->execute([':id'=>$userId]);
+        $check = $pdo->prepare('SELECT "password" FROM users WHERE user_id=:id'); $check->execute([':id'=>$userId]);
         $hash = (string) $check->fetchColumn();
         if (!password_verify($current, $hash)) $errors[] = 'Mật khẩu hiện tại chưa chính xác.';
         if (strlen($new) < 10 || strlen($new) > 200) $errors[] = 'Mật khẩu mới cần từ 10 đến 200 ký tự.';
         if (!hash_equals($new, $confirm)) $errors[] = 'Mật khẩu xác nhận không khớp.';
         if ($errors === []) {
-            $update = $pdo->prepare('UPDATE users SET [password]=:password WHERE user_id=:id');
+            $update = $pdo->prepare('UPDATE users SET "password"=:password WHERE user_id=:id');
             $update->execute([':password'=>password_hash($new,PASSWORD_BCRYPT),':id'=>$userId]);
             session_regenerate_id(true); $_SESSION['csrf_token']=bin2hex(random_bytes(32));
             $notice = 'Đã đổi mật khẩu thành công.';

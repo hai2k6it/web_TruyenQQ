@@ -11,14 +11,14 @@ $stats = [
     'out_of_stock' => (int) $pdo->query("SELECT COUNT(*) FROM products WHERE status = 'active' AND stock = 0")->fetchColumn(),
     'low_stock' => (int) $pdo->query("SELECT COUNT(*) FROM products WHERE status = 'active' AND stock BETWEEN 1 AND 5")->fetchColumn(),
     'revenue' => in_array($adminRole, ['owner', 'manager'], true) ? (int) $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'completed'")->fetchColumn() : null,
-    'revenue_today' => in_array($adminRole, ['owner', 'manager'], true) ? (int) $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'completed' AND created_at >= CAST(GETDATE() AS date) AND created_at < DATEADD(day,1,CAST(GETDATE() AS date))")->fetchColumn() : null,
-    'revenue_month' => in_array($adminRole, ['owner', 'manager'], true) ? (int) $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'completed' AND created_at >= DATEFROMPARTS(YEAR(GETDATE()),MONTH(GETDATE()),1)")->fetchColumn() : null,
+    'revenue_today' => in_array($adminRole, ['owner', 'manager'], true) ? (int) $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'completed' AND created_at >= CURRENT_DATE AND created_at < CURRENT_DATE + INTERVAL '1 day'")->fetchColumn() : null,
+    'revenue_month' => in_array($adminRole, ['owner', 'manager'], true) ? (int) $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'completed' AND created_at >= DATE_TRUNC('month', CURRENT_DATE)")->fetchColumn() : null,
 ];
-$recentOrders = $pdo->query('SELECT TOP (8) o.order_id, o.total_amount, o.status, o.created_at, u.fullname FROM orders o INNER JOIN users u ON u.user_id = o.user_id ORDER BY o.created_at DESC, o.order_id DESC')->fetchAll();
-$lowStockProducts = $pdo->query("SELECT TOP (12) product_id,title,stock FROM products WHERE status='active' AND stock<=5 ORDER BY stock, title")->fetchAll();
+$recentOrders = $pdo->query('SELECT o.order_id, o.total_amount, o.status, o.created_at, u.fullname FROM orders o INNER JOIN users u ON u.user_id = o.user_id ORDER BY o.created_at DESC, o.order_id DESC OFFSET 0 ROWS FETCH NEXT 8 ROWS ONLY')->fetchAll();
+$lowStockProducts = $pdo->query("SELECT product_id,title,stock FROM products WHERE status='active' AND stock<=5 ORDER BY stock, title OFFSET 0 ROWS FETCH NEXT 12 ROWS ONLY")->fetchAll();
 $dailyRevenue = [];
 if (in_array($adminRole, ['owner', 'manager'], true)) {
-    $dailyRevenue = $pdo->query("SELECT TOP (7) CAST(created_at AS date) AS sale_date, SUM(total_amount) AS revenue FROM orders WHERE status='completed' AND created_at >= DATEADD(day,-6,CAST(GETDATE() AS date)) GROUP BY CAST(created_at AS date) ORDER BY CAST(created_at AS date)")->fetchAll();
+    $dailyRevenue = $pdo->query("SELECT CAST(created_at AS date) AS sale_date, SUM(total_amount) AS revenue FROM orders WHERE status='completed' AND created_at >= CURRENT_DATE - INTERVAL '6 day' GROUP BY CAST(created_at AS date) ORDER BY CAST(created_at AS date) OFFSET 0 ROWS FETCH NEXT 7 ROWS ONLY")->fetchAll();
 }
 $pageTitle = 'Quản trị';
 require __DIR__ . '/../includes/header.php';

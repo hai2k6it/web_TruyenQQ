@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $values[':id'] = $id;
                 $save = $pdo->prepare('UPDATE products SET category_id = :category_id, title = :title, author = :author, description = :description, tags = :tags, price = :price, stock = :stock, image_url = :image_url, status = :status WHERE product_id = :id');
             } else {
-                $save = $pdo->prepare('INSERT INTO products (category_id, title, author, description, tags, price, stock, image_url, status) OUTPUT INSERTED.product_id VALUES (:category_id, :title, :author, :description, :tags, :price, :stock, :image_url, :status)');
+                $save = $pdo->prepare('INSERT INTO products (category_id, title, author, description, tags, price, stock, image_url, status) VALUES (:category_id, :title, :author, :description, :tags, :price, :stock, :image_url, :status) RETURNING product_id');
             }
             $save->execute($values);
             invalidate_recommendation_cache();
@@ -90,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$products = $pdo->query('SELECT TOP (200) p.product_id, p.title, p.author, p.price, p.stock, p.image_url, p.status, c.name AS category_name FROM products p INNER JOIN categories c ON c.category_id = p.category_id ORDER BY p.created_at DESC, p.product_id DESC')->fetchAll();
+$products = $pdo->query('SELECT p.product_id, p.title, p.author, p.price, p.stock, p.image_url, p.status, c.name AS category_name FROM products p INNER JOIN categories c ON c.category_id = p.category_id ORDER BY p.created_at DESC, p.product_id DESC OFFSET 0 ROWS FETCH NEXT 200 ROWS ONLY')->fetchAll();
 $pageTitle = 'Quản lý sản phẩm';
 require __DIR__ . '/../includes/header.php';
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');

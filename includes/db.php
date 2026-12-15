@@ -1,13 +1,16 @@
 <?php
 declare(strict_types=1);
 
-$dbServer = getenv('SMART_BOOKSTORE_DB_SERVER') ?: 'localhost';
+$dbDriver = strtolower(getenv('SMART_BOOKSTORE_DB_DRIVER') ?: 'pgsql');
 $dbName = getenv('SMART_BOOKSTORE_DB_NAME') ?: 'smart_bookstore';
 $dbUser = getenv('SMART_BOOKSTORE_DB_USER');
 $dbPassword = getenv('SMART_BOOKSTORE_DB_PASSWORD');
-$onRender = getenv('RENDER') === 'true';
-$dbDsn = 'sqlsrv:Server=' . $dbServer . ';Database=' . $dbName
-    . ($onRender ? ';Encrypt=1;TrustServerCertificate=0;LoginTimeout=5' : ';TrustServerCertificate=1');
+if ($dbDriver !== 'pgsql') {
+    throw new RuntimeException('SmartBook hiện chỉ hỗ trợ PostgreSQL. Đặt SMART_BOOKSTORE_DB_DRIVER=pgsql.');
+}
+$dbDsn = 'pgsql:host=' . (getenv('SMART_BOOKSTORE_DB_HOST') ?: 'localhost')
+    . ';port=' . (getenv('SMART_BOOKSTORE_DB_PORT') ?: '5432')
+    . ';dbname=' . $dbName . ';sslmode=' . (getenv('SMART_BOOKSTORE_DB_SSLMODE') ?: 'require');
 $dbOptions = [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -21,5 +24,5 @@ try {
         $pdo = new PDO($dbDsn, null, null, $dbOptions);
     }
 } catch (PDOException $exception) {
-    throw new RuntimeException('Không thể kết nối cơ sở dữ liệu smart_bookstore. Hãy kiểm tra SQL Server và cấu hình kết nối.', 0, $exception);
+    throw new RuntimeException('Không thể kết nối cơ sở dữ liệu SmartBook. Hãy kiểm tra driver và cấu hình máy chủ, database, tài khoản.', 0, $exception);
 }

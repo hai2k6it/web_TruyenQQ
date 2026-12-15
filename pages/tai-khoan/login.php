@@ -26,14 +26,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($errors === []) {
-        $statement = $pdo->prepare('SELECT user_id, fullname, email, [password], role, is_active FROM users WHERE email = :email');
+        $statement = $pdo->prepare('SELECT user_id, fullname, email, "password", role, is_active FROM users WHERE LOWER(email) = :email');
         $statement->execute([':email' => $email]);
         $user = $statement->fetch();
         if (!$user || !(bool) $user['is_active'] || !password_verify($password, (string) $user['password'])) {
             $errors[] = 'Email hoặc mật khẩu không chính xác.';
         } else {
             if (password_needs_rehash((string) $user['password'], PASSWORD_BCRYPT)) {
-                $rehash = $pdo->prepare('UPDATE users SET [password] = :password WHERE user_id = :id');
+                $rehash = $pdo->prepare('UPDATE users SET "password" = :password WHERE user_id = :id');
                 $rehash->execute([':password' => password_hash($password, PASSWORD_BCRYPT), ':id' => $user['user_id']]);
             }
             session_regenerate_id(true);

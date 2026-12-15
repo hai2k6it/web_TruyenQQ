@@ -7,11 +7,17 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health.php
     envVars:
-      - key: SMART_BOOKSTORE_DB_SERVER
+      - key: SMART_BOOKSTORE_DB_DRIVER
+        value: pgsql
+      - key: SMART_BOOKSTORE_DB_HOST
         sync: false
+      - key: SMART_BOOKSTORE_DB_PORT
+        value: "5432"
       - key: SMART_BOOKSTORE_DB_NAME
         sync: false
       - key: SMART_BOOKSTORE_DB_USER
         sync: false
       - key: SMART_BOOKSTORE_DB_PASSWORD
         sync: false
+      - key: SMART_BOOKSTORE_DB_SSLMODE
+        value: require

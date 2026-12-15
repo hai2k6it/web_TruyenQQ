@@ -236,7 +236,7 @@ $words = preg_split('/[^a-z0-9]+/', $messageFolded, -1, PREG_SPLIT_NO_EMPTY) ?: 
 $queryTerms = array_values(array_unique(array_filter($words, static fn ($word) => strlen($word) >= 3 && !in_array($word, $stopWords, true))));
 $searchTerms = array_values(array_unique(array_filter(array_map('catalogSearchKey', [...$intentTerms, ...$queryTerms]))));
 
-$catalog = $pdo->query("SELECT TOP (1000) p.product_id, p.title, p.author, p.description, p.tags, p.price, p.stock, p.image_url, c.name AS category_name, c.slug AS category_slug FROM products p INNER JOIN categories c ON c.category_id = p.category_id WHERE p.status = 'active' AND p.stock > 0 ORDER BY p.created_at DESC, p.product_id DESC")->fetchAll();
+$catalog = $pdo->query("SELECT p.product_id, p.title, p.author, p.description, p.tags, p.price, p.stock, p.image_url, c.name AS category_name, c.slug AS category_slug FROM products p INNER JOIN categories c ON c.category_id = p.category_id WHERE p.status = 'active' AND p.stock > 0 ORDER BY p.created_at DESC, p.product_id DESC OFFSET 0 ROWS FETCH NEXT 1000 ROWS ONLY")->fetchAll();
 $rankedProducts = [];
 $allowEitherGenre = count($requestedGenres) > 1 && chatHasPhrase($messageFolded, 'hoac');
 foreach ($catalog as $product) {

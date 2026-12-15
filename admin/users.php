@@ -24,8 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $pdo->beginTransaction();
-            $ownerCount = (int) $pdo->query("SELECT COUNT(*) FROM users WITH (UPDLOCK, HOLDLOCK) WHERE role = 'owner' AND is_active = 1")->fetchColumn();
-            $targetStatement = $pdo->prepare('SELECT role,is_active FROM users WITH (UPDLOCK, ROWLOCK) WHERE user_id = :id');
+            $pdo->exec('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE');
+            $ownerCount = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'owner' AND is_active = 1")->fetchColumn();
+            $targetStatement = $pdo->prepare('SELECT role,is_active FROM users WHERE user_id = :id FOR UPDATE');
             $targetStatement->execute([':id' => $userId]);
             $currentUser = $targetStatement->fetch();
             if ($currentUser === false) {

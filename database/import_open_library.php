@@ -50,13 +50,13 @@ $categoryDefaults = [
 ];
 foreach ($categoryDefaults as $slug => $name) {
     if (!isset($categoryIds[$slug])) {
-        $insertCategory = $pdo->prepare('INSERT INTO categories (name, slug) OUTPUT INSERTED.category_id VALUES (:name, :slug)');
+        $insertCategory = $pdo->prepare('INSERT INTO categories (name, slug) VALUES (:name, :slug) RETURNING category_id');
         $insertCategory->execute([':name' => $name, ':slug' => $slug]);
         $categoryIds[$slug] = (int) $insertCategory->fetchColumn();
     }
 }
 
-$findExisting = $pdo->prepare('SELECT TOP (1) product_id FROM products WHERE title = :title AND author = :author');
+$findExisting = $pdo->prepare('SELECT product_id FROM products WHERE title = :title AND author = :author LIMIT 1');
 $insertProduct = $pdo->prepare("INSERT INTO products (category_id, title, author, description, tags, price, stock, image_url, status) VALUES (:category_id, :title, :author, :description, :tags, :price, :stock, :image_url, 'active')");
 $inserted = 0;
 $skipped = 0;

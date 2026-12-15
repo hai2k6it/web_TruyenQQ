@@ -51,10 +51,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     invalidate_recommendation_cache();
                     write_audit_log('category_updated', 'category', (int) $id);
                 } else {
-                    $save = $pdo->prepare('INSERT INTO categories (name, slug) VALUES (:name, :slug)');
+                    $save = $pdo->prepare('INSERT INTO categories (name, slug) VALUES (:name, :slug) RETURNING category_id');
                     $save->execute([':name' => $name, ':slug' => $slug]);
+                    $newCategoryId = (int) $save->fetchColumn();
                     invalidate_recommendation_cache();
-                    write_audit_log('category_created', 'category', (int) $pdo->query('SELECT CAST(SCOPE_IDENTITY() AS INT)')->fetchColumn());
+                    write_audit_log('category_created', 'category', $newCategoryId);
                 }
                 $_SESSION['admin_notice'] = 'Đã lưu danh mục.';
                 header('Location: categories.php');

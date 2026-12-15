@@ -21,12 +21,25 @@ function catalogSearchKey(string $value): string
 
 function catalogSearchPattern(string $value): string
 {
-    return '%' . strtr($value, ['đ' => 'd', 'Đ' => 'D', '~' => '~~', '%' => '~%', '_' => '~_', '[' => '~[']) . '%';
+    $value = strtr(mb_strtolower($value, 'UTF-8'), ['đ' => 'd']);
+    $letters = [
+        'a' => 'àáâãäåāăąǎǟǡǻȁȃȧḁạảấầẩẫậắằẳẵặ',
+        'e' => 'èéêëēĕėęěȅȇȩḕḗḙḛḝẹẻẽếềểễệ',
+        'i' => 'ìíîïĩīĭįǐȉȋḭḯỉị',
+        'o' => 'òóôõöōŏőơǒǫǭȍȏȫȭȯȱṍṏṑṓọỏốồổỗộớờởỡợ',
+        'u' => 'ùúûüũūŭůűųưǔǖǘǚǜȕȗṳṵṷṹṻụủứừửữự',
+        'y' => 'ýÿŷȳẏẙỳỵỷỹ',
+    ];
+    foreach ($letters as $base => $accents) {
+        $value = preg_replace('/[' . $accents . ']/u', $base, $value) ?? $value;
+    }
+    $value = preg_replace('/\p{Mn}+/u', '', $value) ?? $value;
+    return '%' . strtr($value, ['~' => '~~', '%' => '~%', '_' => '~_']) . '%';
 }
 
 function catalogSearchField(string $column): string
 {
-    return "TRANSLATE($column COLLATE Latin1_General_100_BIN2, N'Đđ', N'Dd') COLLATE Latin1_General_100_CI_AI";
+    return "LOWER(extensions.unaccent(TRANSLATE($column, 'Đđ', 'Dd')))";
 }
 
 function catalogSearchSuggestions(PDO $pdo, string $search): array
@@ -36,7 +49,7 @@ function catalogSearchSuggestions(PDO $pdo, string $search): array
         return [];
     }
 
-    $rows = $pdo->query("SELECT TOP (1500) title FROM products WHERE status = 'active' ORDER BY stock DESC, product_id DESC");
+    $rows = $pdo->query("SELECT title FROM products WHERE status = 'active' ORDER BY stock DESC, product_id DESC OFFSET 0 ROWS FETCH NEXT 1500 ROWS ONLY");
     $words = substr_count($query, ' ') + 1;
     $maxDistance = min(3, max(1, intdiv(strlen($query), 5)));
     $matches = [];

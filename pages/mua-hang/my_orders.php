@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             try {
                 $pdo->beginTransaction();
-                $lock = $pdo->prepare('SELECT status FROM orders WITH (UPDLOCK, ROWLOCK) WHERE order_id=:id AND user_id=:user_id');
+                $lock = $pdo->prepare('SELECT status FROM orders WHERE order_id=:id AND user_id=:user_id FOR UPDATE');
                 $lock->execute([':id'=>$cancelId, ':user_id'=>(int) $_SESSION['user']['user_id']]);
                 if ($lock->fetchColumn() !== 'pending') throw new RuntimeException('Chỉ có thể hủy đơn đang chờ xác nhận.');
                 $itemsStatement = $pdo->prepare('SELECT product_id,quantity FROM order_items WHERE order_id=:id');

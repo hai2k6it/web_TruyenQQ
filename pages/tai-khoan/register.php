@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($errors === []) {
         try {
-            $statement = $pdo->prepare("INSERT INTO users (fullname, email, [password], role) OUTPUT INSERTED.user_id VALUES (:fullname, :email, :password, 'customer')");
+            $statement = $pdo->prepare("INSERT INTO users (fullname, email, \"password\", role) VALUES (:fullname, :email, :password, 'customer') RETURNING user_id");
             $statement->execute([':fullname' => $fullname, ':email' => $email, ':password' => password_hash($password, PASSWORD_BCRYPT)]);
             $userId = (int) $statement->fetchColumn();
             session_regenerate_id(true);

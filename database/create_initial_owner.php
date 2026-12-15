@@ -21,7 +21,7 @@ if ((int) $emailCheck->fetchColumn() > 0) {
 }
 
 $password = 'Sb!' . bin2hex(random_bytes(8));
-$insert = $pdo->prepare("INSERT INTO users (fullname, email, [password], role) OUTPUT INSERTED.user_id VALUES (:fullname, :email, :password, 'owner')");
+$insert = $pdo->prepare("INSERT INTO users (fullname, email, \"password\", role) VALUES (:fullname, :email, :password, 'owner') RETURNING user_id");
 $insert->execute([
     ':fullname' => 'Chủ cửa hàng',
     ':email' => $email,

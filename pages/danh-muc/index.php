@@ -103,13 +103,13 @@ if (!$invalidPriceRange && $search !== '' && $products === []) {
     }
     if (!$candidateIds) {
         $term = catalogSearchPattern($search);
-        $categoryLookup = $pdo->prepare("SELECT DISTINCT TOP (3) c.category_id FROM categories c LEFT JOIN products p ON p.category_id=c.category_id AND p.status='active' WHERE " . catalogSearchField('c.name') . " LIKE :category_term ESCAPE '~' OR " . catalogSearchField('p.tags') . " LIKE :tag_term ESCAPE '~' OR " . catalogSearchField('p.title') . " LIKE :title_term ESCAPE '~'");
+        $categoryLookup = $pdo->prepare("SELECT DISTINCT c.category_id FROM categories c LEFT JOIN products p ON p.category_id=c.category_id AND p.status='active' WHERE " . catalogSearchField('c.name') . " LIKE :category_term ESCAPE '~' OR " . catalogSearchField('p.tags') . " LIKE :tag_term ESCAPE '~' OR " . catalogSearchField('p.title') . " LIKE :title_term ESCAPE '~' ORDER BY c.category_id OFFSET 0 ROWS FETCH NEXT 3 ROWS ONLY");
         $categoryLookup->execute([':category_term' => $term, ':tag_term' => $term, ':title_term' => $term]);
         $candidateIds = array_map('intval', array_column($categoryLookup->fetchAll(PDO::FETCH_ASSOC), 'category_id'));
     }
     if ($candidateIds) {
         $slots = implode(',', array_fill(0, count($candidateIds), '?'));
-        $alternativeQuery = $pdo->prepare("SELECT TOP (12) p.product_id,p.title,p.author,p.price,p.stock,p.image_url,c.name AS category_name FROM products p INNER JOIN categories c ON c.category_id=p.category_id WHERE p.status='active' AND p.stock>0 AND p.category_id IN ($slots) ORDER BY p.created_at DESC,p.product_id DESC");
+        $alternativeQuery = $pdo->prepare("SELECT p.product_id,p.title,p.author,p.price,p.stock,p.image_url,c.name AS category_name FROM products p INNER JOIN categories c ON c.category_id=p.category_id WHERE p.status='active' AND p.stock>0 AND p.category_id IN ($slots) ORDER BY p.created_at DESC,p.product_id DESC OFFSET 0 ROWS FETCH NEXT 12 ROWS ONLY");
         $alternativeQuery->execute($candidateIds);
         $replacementProducts = $alternativeQuery->fetchAll(PDO::FETCH_ASSOC);
     }

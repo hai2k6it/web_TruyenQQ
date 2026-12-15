@@ -1,17 +1,12 @@
 FROM php:8.4-apache-bookworm
 
 RUN set -eux; \
-    curl -fsSLo /tmp/microsoft-prod.deb https://packages.microsoft.com/config/debian/12/packages-microsoft-prod.deb; \
-    dpkg -i /tmp/microsoft-prod.deb; \
-    rm /tmp/microsoft-prod.deb; \
     apt-get update; \
-    ACCEPT_EULA=Y apt-get install -y --no-install-recommends \
-        libgssapi-krb5-2 msodbcsql18 unixodbc-dev python3 python3-venv; \
-    pecl install pdo_sqlsrv-5.13.3; \
-    docker-php-ext-enable pdo_sqlsrv; \
+    apt-get install -y --no-install-recommends libpq-dev python3 python3-venv; \
+    docker-php-ext-install pdo_pgsql; \
     python3 -m venv /opt/smartbook-python; \
     /opt/smartbook-python/bin/pip install --no-cache-dir --only-binary=:all: scikit-learn==1.6.1; \
-    rm -rf /var/lib/apt/lists/* /tmp/pear
+    rm -rf /var/lib/apt/lists/*
 
 ENV PORT=10000 \
     SMART_BOOKSTORE_PYTHON=/opt/smartbook-python/bin/python \
