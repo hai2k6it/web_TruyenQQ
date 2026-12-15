@@ -52,7 +52,12 @@ CREATE TABLE IF NOT EXISTS public.orders (
     bank_paid_at TIMESTAMPTZ,
     transfer_reported_at TIMESTAMPTZ,
     transfer_email_attempt_at TIMESTAMPTZ,
-    transfer_email_sent_at TIMESTAMPTZ
+    transfer_email_sent_at TIMESTAMPTZ,
+    payos_payment_link_id VARCHAR(64),
+    payos_checkout_url VARCHAR(1000),
+    payos_qr_code VARCHAR(2000),
+    payos_paid_at TIMESTAMPTZ,
+    payos_transaction_ref VARCHAR(100)
 );
 
 CREATE TABLE IF NOT EXISTS public.order_items (
@@ -102,6 +107,7 @@ CREATE INDEX IF NOT EXISTS ix_products_stock_status ON public.products(status,st
 CREATE INDEX IF NOT EXISTS ix_orders_status_created ON public.orders(status,created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_orders_user_created ON public.orders(user_id,created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_orders_sepay_transaction ON public.orders(sepay_transaction_id) WHERE sepay_transaction_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_orders_payos_transaction ON public.orders(payos_transaction_ref) WHERE payos_transaction_ref IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_order_items_product ON public.order_items(product_id);
 CREATE INDEX IF NOT EXISTS ix_reviews_product_status_created ON public.product_reviews(product_id,status,created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_audit_logs_created ON public.audit_logs(created_at DESC);

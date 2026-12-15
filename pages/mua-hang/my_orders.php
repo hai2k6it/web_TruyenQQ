@@ -8,6 +8,7 @@ if (empty($_SESSION['user']['user_id'])) {
 }
 require_once dirname(__DIR__, 2) . '/includes/db.php';
 require_once dirname(__DIR__, 2) . '/includes/sepay.php';
+require_once dirname(__DIR__, 2) . '/includes/payos.php';
 require_once dirname(__DIR__, 2) . '/includes/payment_notices.php';
 $activeUserId = active_session_user_id($pdo);
 if (!$activeUserId) { header('Location: login.php'); exit; }
@@ -63,14 +64,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$statement = $pdo->prepare('SELECT o.order_id, o.total_amount, o.status, o.created_at, o.recipient_name, o.recipient_phone, o.shipping_address, o.payment_method, o.sepay_virtual_account, o.bank_paid_at, o.transfer_reported_at, o.transfer_email_sent_at, oi.quantity, oi.price, p.title FROM orders o LEFT JOIN order_items oi ON oi.order_id = o.order_id LEFT JOIN products p ON p.product_id = oi.product_id WHERE o.user_id = :user_id ORDER BY o.created_at DESC, o.order_id DESC');
+$payosFields = payos_schema_ready($pdo)
+    ? 'o.payos_paid_at, o.payos_checkout_url'
+    : 'NULL AS payos_paid_at, NULL AS payos_checkout_url';
+$statement = $pdo->prepare("SELECT o.order_id, o.total_amount, o.status, o.created_at, o.recipient_name, o.recipient_phone, o.shipping_address, o.payment_method, o.sepay_virtual_account, o.bank_paid_at, $payosFields, o.transfer_reported_at, o.transfer_email_sent_at, oi.quantity, oi.price, p.title FROM orders o LEFT JOIN order_items oi ON oi.order_id = o.order_id LEFT JOIN products p ON p.product_id = oi.product_id WHERE o.user_id = :user_id ORDER BY o.created_at DESC, o.order_id DESC");
 $statement->execute([':user_id' => (int) $_SESSION['user']['user_id']]);
 $rows = $statement->fetchAll();
 $orders = [];
 foreach ($rows as $row) {
     $id = (int) $row['order_id'];
     if (!isset($orders[$id])) {
-        $orders[$id] = ['order_id' => $id, 'total_amount' => (int) $row['total_amount'], 'status' => $row['status'], 'created_at' => $row['created_at'], 'recipient_name'=>$row['recipient_name'], 'recipient_phone'=>$row['recipient_phone'], 'shipping_address'=>$row['shipping_address'], 'payment_method'=>$row['payment_method'], 'sepay_virtual_account' => $row['sepay_virtual_account'], 'bank_paid_at' => $row['bank_paid_at'], 'items' => []];
+        $orders[$id] = ['order_id' => $id, 'total_amount' => (int) $row['total_amount'], 'status' => $row['status'], 'created_at' => $row['created_at'], 'recipient_name'=>$row['recipient_name'], 'recipient_phone'=>$row['recipient_phone'], 'shipping_address'=>$row['shipping_address'], 'payment_method'=>$row['payment_method'], 'sepay_virtual_account' => $row['sepay_virtual_account'], 'bank_paid_at' => $row['bank_paid_at'], 'payos_paid_at' => $row['payos_paid_at'], 'payos_checkout_url' => $row['payos_checkout_url'], 'items' => []];
         $orders[$id]['transfer_reported_at'] = $row['transfer_reported_at'];
         $orders[$id]['transfer_email_sent_at'] = $row['transfer_email_sent_at'];
     }
@@ -97,6 +101,11 @@ $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QU
                 <div class="text-end border-top mt-3 pt-3">Tổng cộng: <strong class="text-danger"><?= number_format($order['total_amount'], 0, ',', '.') ?> đ</strong></div>
                 <?php if ($order['bank_paid_at'] !== null): ?>
                     <span class="badge text-bg-success">Đã thanh toán</span>
+                <?php elseif ($order['payos_paid_at'] !== null): ?>
+                    <span class="badge text-bg-success">Đã thanh toán qua PayOS</span>
+                <?php elseif ($order['payment_method'] === 'payos' && in_array($order['status'], ['pending', 'processing'], true) && !empty($order['payos_checkout_url'])): ?>
+                    <span class="badge text-bg-warning">Chờ thanh toán PayOS</span>
+                    <a class="btn btn-sm btn-primary ms-2" href="<?= $escape($order['payos_checkout_url']) ?>" rel="noopener">Tiếp tục thanh toán</a>
                 <?php elseif ($order['payment_method'] === 'bank_transfer' && in_array($order['status'], ['pending', 'processing'], true)): ?>
                     <span class="badge text-bg-warning"><?= $order['transfer_reported_at'] === null ? 'Chờ chuyển khoản' : 'Đã báo chuyển khoản · Chờ xác nhận' ?></span>
                     <?php if ($order['sepay_virtual_account'] !== null): ?>

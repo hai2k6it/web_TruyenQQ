@@ -138,3 +138,7 @@ SMARTBOOK_AI_MODEL = "gpt-4.1-mini"
 Tạo khóa trong [trang API Keys của OpenAI](https://platform.openai.com/api-keys). Không lưu khóa vào Git, mã PHP hay JavaScript. Tệp INI được đọc khi gửi tin nhắn. Nếu dùng biến môi trường, khởi động lại Apache sau khi thay đổi. Có thể đặt `SMARTBOOK_AI_CONFIG` thành đường dẫn khác nằm ngoài thư mục web. PHP cần bật cURL để gọi API.
 
 Khi gửi đến OpenAI, hệ thống đính kèm tối đa tám tin nhắn gần nhất. Chỉ lượt tìm sách mới gửi dữ liệu sản phẩm công khai liên quan. Không có khóa API thì tính năng tìm sách trong kho vẫn hoạt động.
+
+### PayOS
+
+Để bật PayOS, đặt `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` và `SMARTBOOK_PUBLIC_URL` (địa chỉ HTTPS của ứng dụng) trong biến môi trường. Với database đã tạo trước khi tích hợp PayOS, chạy `database/migrate_payos.sql` trong Supabase SQL Editor hoặc chạy `php database/migrate_payos.php` từ PHP CLI đã cấu hình. Sau đó đăng ký `https://<host>/payos_webhook.php` trên PayOS. Webhook xác thực chữ ký, mã đơn, số tiền và mã giao dịch trước khi ghi nhận thanh toán.

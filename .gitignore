@@ -5,3 +5,6 @@
 *.ini
 !/deploy/smartbook.ini
 /.vscode/mcp.json
+/.codex-staging/
+/assets/images/5661e8da627104147b5c3e11af254e39.png
+/assets/images/6aa579c47ced739cb3326fe3660b9d61.png

@@ -21,3 +21,11 @@ services:
         sync: false
       - key: SMART_BOOKSTORE_DB_SSLMODE
         value: require
+      - key: SMARTBOOK_PUBLIC_URL
+        sync: false
+      - key: PAYOS_CLIENT_ID
+        sync: false
+      - key: PAYOS_API_KEY
+        sync: false
+      - key: PAYOS_CHECKSUM_KEY
+        sync: false
