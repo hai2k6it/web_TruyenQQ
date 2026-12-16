@@ -93,13 +93,18 @@ function payos_mark_paid(PDO $pdo, array $data): string
     $orderCode = filter_var($data['orderCode'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
     $amount = filter_var($data['amount'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     $transactionRef = trim((string) ($data['reference'] ?? ''));
-    if (!$orderCode || !$amount || ($data['code'] ?? '') !== '00' || $transactionRef === '') return 'ignored';
+    $paymentLinkId = $data['paymentLinkId'] ?? null;
+    if (!$orderCode || !$amount || ($data['code'] ?? '') !== '00' || $transactionRef === ''
+        || !is_string($paymentLinkId) || $paymentLinkId === '') {
+        return 'ignored';
+    }
 
     $statement = $pdo->prepare("UPDATE orders SET payos_paid_at = CURRENT_TIMESTAMP, payos_transaction_ref = :reference, status = 'processing'
         WHERE order_id = :order_id AND payment_method = 'payos' AND total_amount = :amount
+            AND payos_payment_link_id = :link_id
             AND status IN ('pending','processing') AND payos_paid_at IS NULL");
     try {
-        $statement->execute([':reference' => $transactionRef, ':order_id' => $orderCode, ':amount' => $amount]);
+        $statement->execute([':reference' => $transactionRef, ':order_id' => $orderCode, ':amount' => $amount, ':link_id' => $paymentLinkId]);
     } catch (PDOException $exception) {
         if ($exception->getCode() === '23505') {
             return 'unmatched_or_duplicate';

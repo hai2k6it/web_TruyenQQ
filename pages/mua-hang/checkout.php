@@ -20,7 +20,8 @@ $recipientName = '';
 $recipientPhone = '';
 $shippingAddress = '';
 $paymentMethod = (string) ($_POST['payment_method'] ?? 'cod');
-$payosAvailable = payos_credentials() !== null
+$payosAvailable = getenv('SMARTBOOK_PAYOS_ENABLED') === '1'
+    && payos_credentials() !== null
     && str_starts_with((string) getenv('SMARTBOOK_PUBLIC_URL'), 'https://')
     && payos_schema_ready($pdo);
 

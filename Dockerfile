@@ -25,7 +25,9 @@ COPY ai_module/recommend.py /var/www/html/ai_module/recommend.py
 COPY assets/ /var/www/html/assets/
 COPY includes/ /var/www/html/includes/
 COPY pages/ /var/www/html/pages/
+COPY database/migrate_payos.sql deploy/setup-payos.php deploy/start-smartbook.sh /opt/smartbook/
 
 RUN install -d -o www-data -g www-data /var/www/html/assets/user-avatars
 
 EXPOSE 10000
+CMD ["sh", "/opt/smartbook/start-smartbook.sh"]
