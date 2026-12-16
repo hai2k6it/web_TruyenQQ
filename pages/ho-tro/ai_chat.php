@@ -26,6 +26,20 @@ function send_chat_response(array $payload, int $status = 200): never
     exit;
 }
 
+function chatProductCards(array $products): array
+{
+    return array_map(static function (array $product): array {
+        return [
+            'product_id' => (int) $product['product_id'],
+            'title' => html_entity_decode((string) $product['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            'author' => html_entity_decode((string) $product['author'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            'price' => (int) $product['price'],
+            'image_url' => (string) ($product['image_url'] ?? ''),
+            'category_name' => (string) ($product['category_name'] ?? ''),
+        ];
+    }, $products);
+}
+
 set_exception_handler(static function (Throwable $exception): void {
     error_log('SmartBook chat failed: ' . $exception);
     send_chat_response(['error' => 'Chat chưa kết nối được với dữ liệu. Hãy kiểm tra cấu hình cơ sở dữ liệu rồi thử lại.'], 500);
@@ -112,6 +126,36 @@ if ($assistantAvailable && (!$wantsCatalog || $assistantSettings['provider'] ===
     $_SESSION['chat_ai_recent'] = $recent;
 }
 session_write_close();
+
+$titleQuery = preg_replace('/^(?:(?:tim|cho (?:minh|toi)) (?:giup )?)?(?:truyen|sach|manga)\s+|^(?:tim|cho (?:minh|toi))\s+/', '', $messageFolded) ?? $messageFolded;
+$looksLikeTitle = !chatIsOpenQuestion($messageFolded) && $requestedGenres === []
+    && strlen($titleQuery) >= 3 && strlen($titleQuery) <= 80 && str_word_count($titleQuery) <= 8;
+if ($looksLikeTitle) {
+    require_once dirname(__DIR__, 2) . '/includes/db.php';
+    $match = $pdo->prepare("SELECT p.product_id, p.title, p.author, p.price, p.stock, p.image_url, c.name AS category_name
+        FROM products p JOIN categories c ON c.category_id = p.category_id
+        WHERE p.status = 'active' AND " . catalogSearchField('p.title') . " LIKE :title ESCAPE '~'
+        ORDER BY p.stock > 0 DESC, p.product_id DESC LIMIT 5");
+    $match->execute([':title' => catalogSearchPattern($titleQuery)]);
+    $titleMatches = array_values(array_filter($match->fetchAll(), static fn (array $product): bool =>
+        chatHasPhrase(catalogSearchKey((string) $product['title']), $titleQuery)));
+    if ($titleMatches !== []) {
+        $available = array_values(array_filter($titleMatches, static fn (array $product): bool => (int) $product['stock'] > 0));
+        if ($available !== []) {
+            send_chat_response(['reply' => 'Mình tìm được truyện còn hàng khớp với tên bạn nhập.', 'products' => chatProductCards($available), 'mode' => 'catalog']);
+        }
+        require_once dirname(__DIR__, 2) . '/includes/recommendations.php';
+        $alternatives = recommendAvailableProducts($pdo, (int) $titleMatches[0]['product_id']);
+        $reply = 'Mình tìm thấy cuốn bạn hỏi, nhưng hiện đã hết hàng.';
+        if ($alternatives !== []) {
+            $reply .= ' Sau thẻ của cuốn đó là các gợi ý tương tự đang còn hàng.';
+        }
+        send_chat_response(['reply' => $reply, 'products' => chatProductCards([$titleMatches[0], ...array_slice($alternatives, 0, 4)]), 'mode' => 'catalog']);
+    }
+    if (!$assistantAvailable && !$wantsCatalog && substr_count($titleQuery, ' ') <= 2) {
+        send_chat_response(['reply' => 'Mình chưa tìm thấy tên này trong kho. Bạn gửi thêm tên đầy đủ, tác giả hoặc thể loại nhé.', 'products' => [], 'mode' => 'catalog']);
+    }
+}
 
 if (!$wantsCatalog) {
     $reply = $assistantAvailable ? chatAskAssistant($assistantSettings, $message, $history, null) : '';
@@ -321,15 +365,4 @@ if ($assistantReply === '') {
     }
 }
 
-$responseProducts = array_map(static function ($product): array {
-    return [
-        'product_id' => (int) $product['product_id'],
-        'title' => html_entity_decode((string) $product['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-        'author' => html_entity_decode((string) $product['author'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-        'price' => (int) $product['price'],
-        'image_url' => (string) ($product['image_url'] ?? ''),
-        'category_name' => (string) $product['category_name'],
-    ];
-}, $matchedProducts);
-
-send_chat_response(['reply' => $assistantReply, 'products' => $responseProducts, 'mode' => $aiMode]);
+send_chat_response(['reply' => $assistantReply, 'products' => chatProductCards($matchedProducts), 'mode' => $aiMode]);

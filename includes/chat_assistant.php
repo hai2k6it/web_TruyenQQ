@@ -1,9 +1,14 @@
 <?php
 declare(strict_types=1);
 
+function chatIsOpenQuestion(string $text): bool
+{
+    return preg_match('/\b(?:la gi|tai sao|vi sao|nhu the nao|the nao la|giai thich|tom tat|dich|viet|ke chuyen|ke cho|phan tich|so sanh|huong dan|lam sao|tinh giup)\b/', $text) === 1;
+}
+
 function chatWantsCatalog(string $text, array $genres): bool
 {
-    if (preg_match('/\b(?:la gi|tai sao|vi sao|nhu the nao|the nao la|giai thich|tom tat|dich|viet|ke chuyen|ke cho|phan tich|so sanh|huong dan|lam sao|tinh giup)\b/', $text) === 1) {
+    if (chatIsOpenQuestion($text)) {
         return false;
     }
 

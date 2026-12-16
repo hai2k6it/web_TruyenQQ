@@ -26,6 +26,7 @@ COPY assets/ /var/www/html/assets/
 COPY includes/ /var/www/html/includes/
 COPY pages/ /var/www/html/pages/
 COPY database/migrate_payos.sql deploy/setup-payos.php deploy/start-smartbook.sh /opt/smartbook/
+COPY database/public_catalog.json deploy/restore-catalog.php /opt/smartbook/
 
 RUN install -d -o www-data -g www-data /var/www/html/assets/user-avatars
 
