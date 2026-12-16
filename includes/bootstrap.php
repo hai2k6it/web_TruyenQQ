@@ -30,9 +30,11 @@ function active_session_user_id(PDO $pdo): int
 {
     $userId = filter_var($_SESSION['user']['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if (!$userId) return 0;
-    $statement = $pdo->prepare('SELECT is_active FROM users WHERE user_id=:id');
+    $statement = $pdo->prepare('SELECT is_active, "password" FROM users WHERE user_id=:id');
     $statement->execute([':id'=>$userId]);
-    if (!(bool) $statement->fetchColumn()) {
+    $user = $statement->fetch();
+    $proof = $_SESSION['user']['password_proof'] ?? null;
+    if (!$user || !(bool) $user['is_active'] || !is_string($proof) || !hash_equals(hash('sha256', $user['password']), $proof)) {
         unset($_SESSION['user']);
         return 0;
     }

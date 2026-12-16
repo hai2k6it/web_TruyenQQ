@@ -42,6 +42,20 @@ function catalogSearchField(string $column): string
     return "LOWER(extensions.unaccent(TRANSLATE($column, 'Đđ', 'Dd')))";
 }
 
+function catalogSeriesProfile(string $query): ?array
+{
+    if (preg_match('/\b(?:(?:7|bay) vien ngoc rong|ngoc rong|dragon ?ball|son ?goku|goku)\b/', catalogSearchKey($query)) === 1) {
+        return [
+            'titles' => ['dragon ball', 'dragonball', 'ngoc rong'],
+            'category' => 'truyen-tranh',
+            'traits' => ['action', 'hanh dong', 'martial arts', 'vo thuat', 'fighting', 'battle', 'sieu anh hung'],
+            'bonus' => ['fantasy', 'gia tuong', 'adventure', 'phieu luu', 'shonen'],
+            'label' => 'manga hành động và võ thuật',
+        ];
+    }
+    return null;
+}
+
 function catalogSearchSuggestions(PDO $pdo, string $search): array
 {
     $query = catalogSearchKey($search);

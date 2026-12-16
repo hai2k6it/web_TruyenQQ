@@ -15,7 +15,11 @@ $adminRoleLabels = [
 function require_admin_roles(array $allowedRoles): void
 {
     global $adminRole, $pdo;
-    $userId = filter_var($_SESSION['user']['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $userId = active_session_user_id($pdo);
+    if (!$userId) {
+        header('Location: ../login.php');
+        exit;
+    }
     if ($userId) {
         $statement = $pdo->prepare('SELECT role, is_active FROM users WHERE user_id = :id');
         $statement->execute([':id' => $userId]);

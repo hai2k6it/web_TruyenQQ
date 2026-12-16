@@ -73,13 +73,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $check = $pdo->prepare('SELECT "password" FROM users WHERE user_id=:id'); $check->execute([':id'=>$userId]);
         $hash = (string) $check->fetchColumn();
         if (!password_verify($current, $hash)) $errors[] = 'Mật khẩu hiện tại chưa chính xác.';
-        if (strlen($new) < 10 || strlen($new) > 200) $errors[] = 'Mật khẩu mới cần từ 10 đến 200 ký tự.';
+        if (mb_strlen($new, 'UTF-8') < 10 || strlen($new) > 72 || str_contains($new, "\0")) $errors[] = 'Mật khẩu mới cần ít nhất 10 ký tự và tối đa 72 byte.';
         if (!hash_equals($new, $confirm)) $errors[] = 'Mật khẩu xác nhận không khớp.';
         if ($errors === []) {
-            $update = $pdo->prepare('UPDATE users SET "password"=:password WHERE user_id=:id');
-            $update->execute([':password'=>password_hash($new,PASSWORD_BCRYPT),':id'=>$userId]);
-            session_regenerate_id(true); $_SESSION['csrf_token']=bin2hex(random_bytes(32));
-            $notice = 'Đã đổi mật khẩu thành công.';
+            $update = $pdo->prepare('UPDATE users SET "password"=:password WHERE user_id=:id AND "password"=:previous');
+            $updatedHash = password_hash($new, PASSWORD_DEFAULT);
+            $update->execute([':password'=>$updatedHash, ':id'=>$userId, ':previous'=>$hash]);
+            if ($update->rowCount() === 1) {
+                $_SESSION['user']['password_proof'] = hash('sha256', $updatedHash);
+                session_regenerate_id(true); $_SESSION['csrf_token']=bin2hex(random_bytes(32));
+                $notice = 'Đã đổi mật khẩu thành công.';
+            } else {
+                $errors[] = 'Mật khẩu vừa được thay đổi. Hãy đăng nhập lại.';
+            }
         }
     }
 }

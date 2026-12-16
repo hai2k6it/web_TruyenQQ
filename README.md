@@ -142,3 +142,7 @@ Khi gửi đến OpenAI, hệ thống đính kèm tối đa tám tin nhắn gầ
 ### PayOS
 
 Để bật PayOS, đặt `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` và `SMARTBOOK_PUBLIC_URL` (địa chỉ HTTPS của ứng dụng) trong biến môi trường. Với database đã tạo trước khi tích hợp PayOS, chạy `database/migrate_payos.sql` trong Supabase SQL Editor hoặc chạy `php database/migrate_payos.php` từ PHP CLI đã cấu hình. Sau đó đăng ký `https://<host>/payos_webhook.php` trên PayOS. Webhook xác thực chữ ký, mã đơn, số tiền và mã giao dịch trước khi ghi nhận thanh toán.
+
+### Đặt lại mật khẩu
+
+Chạy `database/migrate_password_reset.sql` sau khi tạo bảng tài khoản. Trên Render có thể đặt `SMARTBOOK_INSTALL_PASSWORD_RESET=1` cho một lần triển khai. Thêm `RESEND_API_KEY`, `SMARTBOOK_RESET_EMAIL_FROM` (địa chỉ thuộc tên miền đã xác minh trên Resend) và `SMARTBOOK_PUBLIC_URL` (địa chỉ HTTPS của SmartBook). Mở **Đăng nhập → Quên mật khẩu?** để yêu cầu liên kết có hiệu lực trong 20 phút.

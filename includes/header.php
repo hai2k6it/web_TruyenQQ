@@ -16,6 +16,9 @@ try {
 }
 
 $headerEscape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+if (isset($_SESSION['user'])) {
+    active_session_user_id($pdo);
+}
 $currentUser = $_SESSION['user'] ?? null;
 $headerAvatarPath = '';
 if (is_array($currentUser) && !empty($currentUser['user_id'])) {

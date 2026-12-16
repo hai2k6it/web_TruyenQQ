@@ -28,8 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
         $errors[] = 'Email không hợp lệ hoặc dài quá 100 ký tự.';
     }
-    if (strlen($password) < 8) {
-        $errors[] = 'Mật khẩu cần có ít nhất 8 ký tự.';
+    if (mb_strlen($password, 'UTF-8') < 8 || strlen($password) > 72 || str_contains($password, "\0")) {
+        $errors[] = 'Mật khẩu cần ít nhất 8 ký tự và tối đa 72 byte.';
     }
     if ($password !== $passwordConfirmation) {
         $errors[] = 'Mật khẩu xác nhận không khớp.';
@@ -37,12 +37,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($errors === []) {
         try {
+            $passwordHash = password_hash($password, PASSWORD_DEFAULT);
             $statement = $pdo->prepare("INSERT INTO users (fullname, email, \"password\", role) VALUES (:fullname, :email, :password, 'customer') RETURNING user_id");
-            $statement->execute([':fullname' => $fullname, ':email' => $email, ':password' => password_hash($password, PASSWORD_BCRYPT)]);
+            $statement->execute([':fullname' => $fullname, ':email' => $email, ':password' => $passwordHash]);
             $userId = (int) $statement->fetchColumn();
             session_regenerate_id(true);
             $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-            $_SESSION['user'] = ['user_id' => $userId, 'fullname' => $fullname, 'email' => $email, 'role' => 'customer'];
+            $_SESSION['user'] = ['user_id' => $userId, 'fullname' => $fullname, 'email' => $email, 'role' => 'customer', 'password_proof' => hash('sha256', $passwordHash)];
             header('Location: ' . ($resumeCheckout ? 'checkout.php' : 'my_orders.php'));
             exit;
         } catch (PDOException $exception) {
