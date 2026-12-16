@@ -1,6 +1,42 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/catalog_search.php';
+
+function recommendBySharedTags(PDO $pdo, int $productId): array
+{
+    $sourceQuery = $pdo->prepare('SELECT category_id, tags FROM products WHERE product_id = :id');
+    $sourceQuery->execute([':id' => $productId]);
+    $source = $sourceQuery->fetch();
+    if (!$source) {
+        return [];
+    }
+
+    $generic = ['book', 'books', 'fiction', 'manga', 'manhwa', 'manhua', 'novel', 'sach', 'tieu thuyet', 'truyen', 'truyen tranh', 'van hoc'];
+    $tags = array_unique(array_map('catalogSearchKey', preg_split('/[,;|]+/u', (string) $source['tags']) ?: []));
+    $tags = array_filter($tags, static fn (string $tag): bool => strlen($tag) >= 3 && !in_array($tag, $generic, true));
+    if ($tags === []) {
+        return [];
+    }
+
+    $query = $pdo->prepare("SELECT p.product_id, p.title, p.author, p.price, p.stock, p.image_url, p.tags, c.name AS category_name
+        FROM products p JOIN categories c ON c.category_id = p.category_id
+        WHERE p.category_id = :category AND p.product_id <> :id AND p.status = 'active' AND p.stock > 0");
+    $query->execute([':category' => $source['category_id'], ':id' => $productId]);
+    $matches = [];
+    foreach ($query->fetchAll() as $candidate) {
+        $keywords = ' ' . catalogSearchKey((string) $candidate['tags'] . ' ' . $candidate['title']) . ' ';
+        $shared = count(array_filter($tags, static fn (string $tag): bool => str_contains($keywords, ' ' . $tag . ' ')));
+        if ($shared > 0) {
+            $candidate['_shared'] = $shared;
+            $matches[] = $candidate;
+        }
+    }
+    usort($matches, static fn (array $left, array $right): int =>
+        [$right['_shared'], $right['stock'], $right['product_id']] <=> [$left['_shared'], $left['stock'], $left['product_id']]);
+    return array_slice($matches, 0, 6);
+}
+
 function recommendationCacheDirectory(): string
 {
     $scope = dirname(__DIR__) . '|' . (getenv('SMART_BOOKSTORE_DB_SERVER') ?: '') . '|' . (getenv('SMART_BOOKSTORE_DB_NAME') ?: '');
@@ -72,6 +108,11 @@ function runRecommendationRanking(PDO $pdo, int $productId): ?array
 
 function recommendAvailableProducts(PDO $pdo, int $productId): array
 {
+    $tagMatches = recommendBySharedTags($pdo, $productId);
+    if ($tagMatches !== []) {
+        return $tagMatches;
+    }
+
     $cacheRoot = recommendationCacheDirectory();
     $cacheFile = $cacheRoot . DIRECTORY_SEPARATOR . $productId . '.json';
     $ranking = null;
