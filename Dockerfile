@@ -10,6 +10,7 @@ RUN set -eux; \
 
 ENV PORT=10000 \
     SMART_BOOKSTORE_PYTHON=/opt/smartbook-python/bin/python \
+    SMART_BOOKSTORE_MOOD_SEED=/opt/smartbook/mood-index.json \
     OPENBLAS_NUM_THREADS=1 \
     OMP_NUM_THREADS=1
 
@@ -31,6 +32,7 @@ COPY database/public_catalog.json deploy/restore-catalog.php /opt/smartbook/
 COPY database/migrate_password_reset.sql deploy/install-password-reset.php /opt/smartbook/
 
 RUN install -d -o www-data -g www-data /var/www/html/assets/user-avatars
+RUN "$SMART_BOOKSTORE_PYTHON" /var/www/html/ai_module/mood.py --seed /opt/smartbook/public_catalog.json "$SMART_BOOKSTORE_MOOD_SEED"
 
 EXPOSE 10000
 CMD ["sh", "/opt/smartbook/start-smartbook.sh"]

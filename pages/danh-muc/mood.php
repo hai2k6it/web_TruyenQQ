@@ -18,7 +18,7 @@ if ($vibe !== '') {
     $cacheDir = recommendationCacheDirectory();
     $arguments = is_dir($cacheDir) || @mkdir($cacheDir, 0700, true) ? [$cacheDir . DIRECTORY_SEPARATOR . 'mood.json'] : [];
     $payload = json_encode(['query' => $vibe, 'catalog' => $catalog], JSON_INVALID_UTF8_SUBSTITUTE);
-    $ranking = runRecommendationProgram('mood.py', $arguments, $payload, 4);
+    $ranking = runRecommendationProgram('mood.py', $arguments, $payload, 8);
 }
 
 $reference = $books[$ranking['reference_id'] ?? 0] ?? null;

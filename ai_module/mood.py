@@ -9,6 +9,9 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 
+if os.name == "posix":
+    import fcntl
+
 
 # Query synonyms and catalog evidence are separate so a broad tag does not imply a specific trope.
 THEMES = {
@@ -86,28 +89,68 @@ def build_index(documents):
     return {"idf": idf, "products": index}
 
 
-def load_index(documents, cache_file):
-    digest = hashlib.sha256(Path(__file__).read_bytes() + json.dumps(documents, ensure_ascii=False).encode()).hexdigest()
-    if cache_file:
-        try:
-            cached = json.loads(cache_file.read_text(encoding="utf-8"))
-            if cached["digest"] == digest:
-                return cached["index"]
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
+def catalog_documents(catalog):
+    return [
+        (int(book["product_id"]), book["title"], book["tags"], book["description"], book["slug"])
+        for book in sorted(catalog, key=lambda item: int(item["product_id"]))
+    ]
 
-    index = build_index(documents)
-    if cache_file:
-        temporary = None
-        try:
-            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=cache_file.parent, delete=False) as handle:
-                temporary = Path(handle.name)
-                json.dump({"digest": digest, "index": index}, handle, ensure_ascii=False, separators=(",", ":"))
-            os.replace(temporary, cache_file)
-        except OSError:
-            if temporary:
-                temporary.unlink(missing_ok=True)
-    return index
+
+def read_index(path, digest):
+    try:
+        cached = json.loads(path.read_text(encoding="utf-8"))
+        if cached["digest"] == digest:
+            return cached["index"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def write_index(path, digest, index):
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+            json.dump({"digest": digest, "index": index}, handle, ensure_ascii=False, separators=(",", ":"))
+        os.replace(temporary, path)
+    finally:
+        if temporary:
+            temporary.unlink(missing_ok=True)
+
+
+def load_index(documents, cache_file=None, seed_file=None):
+    payload = json.dumps(documents, ensure_ascii=False).encode()
+    digest = hashlib.sha256(Path(__file__).read_bytes() + payload).hexdigest()
+    for path in (cache_file, seed_file):
+        cached = read_index(path, digest) if path else None
+        if cached is not None:
+            return cached
+    if cache_file is None:
+        return build_index(documents)
+
+    try:
+        with cache_file.with_suffix(".lock").open("a") as lock:
+            if os.name == "posix":
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            cached = read_index(cache_file, digest)
+            if cached is not None:
+                return cached
+            index = build_index(documents)
+            try:
+                write_index(cache_file, digest, index)
+            except OSError:
+                pass
+            return index
+    except OSError:
+        return build_index(documents)
+
+
+def seed_index(snapshot_path, index_path):
+    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    slugs = {category["category_id"]: category["slug"] for category in snapshot["categories"]}
+    products = [dict(product, slug=slugs[product["category_id"]]) for product in snapshot["products"]]
+    load_index(catalog_documents(products), cache_file=index_path)
+    index_path.chmod(0o644)
 
 
 def find_reference(query, catalog):
@@ -128,7 +171,7 @@ def find_reference(query, catalog):
     return product, (query[:marker.start()] + suffix[len(alias):]).strip()
 
 
-def rank(query, catalog, cache_file=None):
+def rank(query, catalog, cache_file=None, seed_file=None):
     query = normalise(query)
     reference, query = find_reference(query, catalog)
     exclusions = EXCLUSION_PATTERN.findall(query)
@@ -152,8 +195,7 @@ def rank(query, catalog, cache_file=None):
         return result
 
     # Price and stock are read live, while the text vectors only change with the catalog text.
-    documents = [(int(book["product_id"]), book["title"], book["tags"], book["description"], book["slug"]) for book in catalog]
-    index = load_index(documents, cache_file)
+    index = load_index(catalog_documents(catalog), cache_file, seed_file)
     query_vector = vector(counts, index["idf"])
     reference_data = index["products"].get(str(result["reference_id"]))
     candidates = []
@@ -194,6 +236,10 @@ def rank(query, catalog, cache_file=None):
 
 
 if __name__ == "__main__":
-    request = json.load(sys.stdin.buffer)
-    cache = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-    print(json.dumps(rank(request["query"], request["catalog"], cache)))
+    if sys.argv[1:2] == ["--seed"]:
+        seed_index(Path(sys.argv[2]), Path(sys.argv[3]))
+    else:
+        request = json.load(sys.stdin.buffer)
+        cache = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+        seed_path = os.getenv("SMART_BOOKSTORE_MOOD_SEED")
+        print(json.dumps(rank(request["query"], request["catalog"], cache, Path(seed_path) if seed_path else None)))
