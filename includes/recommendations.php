@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/catalog_search.php';
 
-function recommendBySharedTags(PDO $pdo, int $productId): array
+function recommendBySharedTags(PDO $pdo, int $productId, int|false $minPrice = false, int|false $maxPrice = false): array
 {
     $sourceQuery = $pdo->prepare('SELECT category_id, tags FROM products WHERE product_id = :id');
     $sourceQuery->execute([':id' => $productId]);
@@ -19,10 +19,20 @@ function recommendBySharedTags(PDO $pdo, int $productId): array
         return [];
     }
 
-    $query = $pdo->prepare("SELECT p.product_id, p.title, p.author, p.price, p.stock, p.image_url, p.tags, c.name AS category_name
+    $sql = "SELECT p.product_id, p.title, p.author, p.price, p.stock, p.image_url, p.tags, c.name AS category_name
         FROM products p JOIN categories c ON c.category_id = p.category_id
-        WHERE p.category_id = :category AND p.product_id <> :id AND p.status = 'active' AND p.stock > 0");
-    $query->execute([':category' => $source['category_id'], ':id' => $productId]);
+        WHERE p.category_id = :category AND p.product_id <> :id AND p.status = 'active' AND p.stock > 0";
+    $parameters = [':category' => $source['category_id'], ':id' => $productId];
+    if ($minPrice !== false) {
+        $sql .= ' AND p.price >= :price_min';
+        $parameters[':price_min'] = $minPrice;
+    }
+    if ($maxPrice !== false) {
+        $sql .= ' AND p.price <= :price_max';
+        $parameters[':price_max'] = $maxPrice;
+    }
+    $query = $pdo->prepare($sql);
+    $query->execute($parameters);
     $matches = [];
     foreach ($query->fetchAll() as $candidate) {
         $keywords = ' ' . catalogSearchKey((string) $candidate['tags'] . ' ' . $candidate['title']) . ' ';

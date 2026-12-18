@@ -46,16 +46,16 @@ function chatGenreProfiles(): array
         ],
         [
             'label' => 'trinh thám',
-            'phrases' => ['trinh tham', 'pha an', 'dieu tra', 'detective', 'mystery'],
+            'phrases' => ['trinh tham', 'tham tu', 'pha an', 'dieu tra', 'suy luan', 'detective', 'mystery'],
             'slugs' => [],
-            'tags' => ['detective', 'mystery', 'crime', 'trinh tham', 'pha an'],
-            'titles' => ['detective', 'mystery', 'trinh tham'],
+            'tags' => ['detective', 'mystery', 'crime', 'trinh tham', 'tham tu', 'pha an', 'suy luan'],
+            'titles' => ['detective', 'mystery', 'trinh tham', 'tham tu'],
         ],
         [
             'label' => 'hành động',
-            'phrases' => ['hanh dong', 'danh nhau', 'action'],
+            'phrases' => ['hanh dong', 'danh nhau', 'vo thuat', 'martial arts', 'action'],
             'slugs' => [],
-            'tags' => ['action', 'fighting', 'martial arts', 'hanh dong', 'danh nhau'],
+            'tags' => ['action', 'fighting', 'martial arts', 'hanh dong', 'danh nhau', 'vo thuat'],
             'titles' => ['action', 'hanh dong'],
         ],
         [
