@@ -51,6 +51,8 @@ require __DIR__ . '/mood_form.php';
                 <?php else: ?>
                     <p>Chưa tìm thấy truyện còn hàng đủ gần với mô tả. Bạn có thể thử nêu một thể loại, cảm xúc hoặc tên truyện từng thích.</p>
                 <?php endif; ?>
+            <?php elseif ($ranking['study_alternatives'] ?? false): ?>
+                <p>Kho chưa có sách chuyên về phương pháp học tập. Bạn có thể tham khảo các giáo trình và sách nhập môn đang còn hàng dưới đây.</p>
             <?php elseif ($ranking['partial'] ?? false): ?>
                 <p>Kho hiện có các truyện khớp một phần mô tả. Điểm tương đồng được ghi dưới từng truyện.</p>
             <?php endif; ?>

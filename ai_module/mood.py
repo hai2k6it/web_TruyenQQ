@@ -37,6 +37,13 @@ THEMES = {
 
 STOP_WORDS = set("toi minh ban muon tim goi y cho sach truyen cuon quyen bo tap vol volume nao co mot ve doc thi cung kieu nhu voi va hoac nhung nhan vat chinh main rat the loai hay noi dung yeu to de khong chi duoc la cua the and the with this that from for book novel fiction story published thong tin lan dau nam xuat ban chu de".split())
 NONFICTION_CATEGORIES = {"sach-cntt", "sach-kinh-doanh", "sach-phat-trien-ban-than"}
+STUDY_SUBJECT_LABELS = {
+    "sach-phat-trien-ban-than": "Giáo trình tâm lý học",
+    "sach-cntt": "Sách nhập môn lập trình và công nghệ",
+    "sach-kinh-doanh": "Giáo trình kinh doanh và quản trị",
+}
+STUDY_TITLE_CLUE = re.compile(r"\b(?:giao trinh|sach giao khoa|nhap mon|tu co ban|for beginners|introduction to|educational psychology|textbook)\b")
+STUDY_TAG_CLUE = re.compile(r"\b(?:giao trinh|sach giao khoa|textbooks?|educational psychology)\b")
 NEGATION = r"\b(?:khong(?:\s+(?:muon|thich|can|co|bi|qua|doc|nen))*|tranh|no|without|it)\s+"
 
 
@@ -177,6 +184,45 @@ def find_reference(query, catalog):
     return product, (query[:marker.start()] + suffix[len(alias):]).strip()
 
 
+def study_alternatives(query, catalog):
+    # Exam and memorisation requests need matching materials rather than general textbooks.
+    if re.search(r"\b(?:on thi|luyen thi|ky thuat ghi nho)\b", query):
+        return []
+    subject_text = re.sub(r"\b" + QUERY_PATTERNS["study"], " ", query)
+    subject_words = set(subject_text.split()) - STOP_WORDS - {"cac", "nhieu", "ho", "tro", "giup", "them", "tot", "hon", "sinh", "vien", "chung", "mon"}
+    matches = []
+    for book in catalog:
+        category = book["slug"]
+        if category not in STUDY_SUBJECT_LABELS or int(book["stock"]) <= 0:
+            continue
+        title = normalise(book["title"])
+        tags = normalise(book["tags"])
+        title_clue = STUDY_TITLE_CLUE.search(title)
+        tag_clue = STUDY_TAG_CLUE.search(tags)
+        if not (title_clue or tag_clue) or not subject_words <= set((title + " " + tags).split()):
+            continue
+        score = 2 * bool(title_clue) + bool(tag_clue)
+        if re.search(r"\b(?:giao trinh|nhap mon|tu co ban)\b", title):
+            score += 1
+        matches.append((score, title, category, book))
+
+    matches.sort(key=lambda item: (item[0], int(item[3]["stock"])), reverse=True)
+    selected = []
+    seen = set()
+    for _, title, category, book in matches:
+        group = title if subject_words else category
+        if group in seen:
+            continue
+        seen.add(group)
+        selected.append({"product_id": int(book["product_id"]), "reasons": [STUDY_SUBJECT_LABELS[category]], "shared_context": []})
+        if len(selected) == 5:
+            break
+    if not subject_words:
+        labels = list(STUDY_SUBJECT_LABELS.values())
+        selected.sort(key=lambda match: labels.index(match["reasons"][0]))
+    return selected
+
+
 def rank(query, catalog, cache_file=None, seed_file=None):
     query = normalise(query)
     reference, query = find_reference(query, catalog)
@@ -243,6 +289,9 @@ def rank(query, catalog, cache_file=None, seed_file=None):
     candidates.sort(key=lambda item: item[:3], reverse=True)
     result["matches"] = [item[3] for item in candidates[:5]]
     result["partial"] = bool(wanted) and not any(item[0] for item in candidates)
+    if wanted == {"study"} and not result["matches"] and not reference and not excluded:
+        result["matches"] = study_alternatives(query, catalog)
+        result["study_alternatives"] = bool(result["matches"])
     return result
 
 
