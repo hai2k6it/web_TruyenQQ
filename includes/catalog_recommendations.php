@@ -4,22 +4,14 @@ declare(strict_types=1);
 require_once __DIR__ . '/chat_catalog.php';
 require_once __DIR__ . '/recommendations.php';
 
-function catalogRelatedSearch(PDO $pdo, string $search, ?array $series, string $category, int|false $minPrice, int|false $maxPrice, array $directResults): array
+function catalogRelatedSearch(PDO $pdo, string $search, ?array $series, string $category, int|false $minPrice, int|false $maxPrice, ?int $outOfStockTitle): array
 {
     $key = catalogSearchKey($search);
     [$wanted, $excluded, $positiveQuery] = chatExtractGenres($key);
     $label = $series['label'] ?? implode(' và ', array_column($wanted, 'label'));
 
-    if ($series === null && $key !== '' && !$wanted && !$excluded) {
-        foreach ($directResults as $product) {
-            if (chatHasPhrase(catalogSearchKey($product['title']), $key)) {
-                $matches = recommendBySharedTags($pdo, (int) $product['product_id'], $minPrice, $maxPrice);
-                if ($matches) {
-                    return [$matches, ''];
-                }
-                break;
-            }
-        }
+    if ($outOfStockTitle !== null && $series === null && !$wanted && !$excluded) {
+        return [recommendBySharedTags($pdo, $outOfStockTitle, $minPrice, $maxPrice), ''];
     }
 
     $stopWords = explode(' ', 'sach book books truyen tieu thuyet novel tap vol tim kiem muon can cho toi minh ban goi y doc mot nhung cuon ve co va the loai noi dung tuong tu hoac cua voi hay nhat');

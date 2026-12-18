@@ -71,16 +71,31 @@ if ($categorySlug !== '') {
 $products = [];
 $totalProducts = 0;
 $availableProducts = 0;
+$outOfStockTitle = null;
 $pageSize = 24;
 $currentPage = 1;
 $pageCount = 1;
 if (!$invalidPriceRange) {
     $from = ' FROM products p INNER JOIN categories c ON c.category_id = p.category_id WHERE ' . implode(' AND ', $conditions);
-    $countStatement = $pdo->prepare('SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE p.stock > 0) AS available' . $from);
-    $countStatement->execute($parameters);
+    $countSql = 'SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE p.stock > 0) AS available';
+    $countParameters = $parameters;
+    $searchKey = catalogSearchKey($search);
+    if ($searchKey !== '') {
+        $titleField = catalogSearchField('p.title');
+        $titlePattern = '(^|[^a-z0-9])' . str_replace(' ', '[^a-z0-9]+', $searchKey) . '([^a-z0-9]|$)';
+        $countSql .= ", COUNT(*) FILTER (WHERE p.stock > 0 AND $titleField ~ :stocked_title) AS stocked_titles"
+            . ", MIN(p.product_id) FILTER (WHERE p.stock = 0 AND $titleField ~ :unavailable_title) AS unavailable_title";
+        $countParameters[':stocked_title'] = $titlePattern;
+        $countParameters[':unavailable_title'] = $titlePattern;
+    }
+    $countStatement = $pdo->prepare($countSql . $from);
+    $countStatement->execute($countParameters);
     $counts = $countStatement->fetch();
     $totalProducts = (int) $counts['total'];
     $availableProducts = (int) $counts['available'];
+    if (isset($counts['unavailable_title']) && (int) $counts['stocked_titles'] === 0) {
+        $outOfStockTitle = (int) $counts['unavailable_title'];
+    }
     $countStatement->closeCursor();
 
     $pageCount = max(1, (int) ceil($totalProducts / $pageSize));
@@ -104,8 +119,8 @@ $hasFilters = $categorySlug !== '' || $priceMin !== false || $priceMax !== false
 $searchSuggestions = !$invalidPriceRange && $totalProducts === 0 && $search !== '' ? catalogSearchSuggestions($pdo, $search) : [];
 $replacementProducts = [];
 $replacementLabel = '';
-if (!$invalidPriceRange && $search !== '' && $availableProducts === 0) {
-    [$replacementProducts, $replacementLabel] = catalogRelatedSearch($pdo, $search, $series, $categorySlug, $priceMin, $priceMax, $products);
+if (!$invalidPriceRange && $search !== '' && ($availableProducts === 0 || $outOfStockTitle !== null)) {
+    [$replacementProducts, $replacementLabel] = catalogRelatedSearch($pdo, $search, $series, $categorySlug, $priceMin, $priceMax, $outOfStockTitle);
 }
 $pageQuery = [];
 if ($search !== '') $pageQuery['q'] = $search;
