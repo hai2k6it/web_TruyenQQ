@@ -6,6 +6,11 @@ require_once dirname(__DIR__, 2) . '/includes/db.php';
 require_once dirname(__DIR__, 2) . '/includes/catalog_recommendations.php';
 
 $queryValue = static fn (string $key): string => is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
+if (array_key_exists('vibe', $_GET)) {
+    $vibe = mb_substr($queryValue('vibe'), 0, 300);
+    require __DIR__ . '/mood.php';
+    return;
+}
 $search = mb_substr($queryValue('q'), 0, 160);
 $series = catalogSeriesProfile($search);
 $categorySlug = $queryValue('category');
@@ -156,6 +161,10 @@ $imagePath = static function ($image): string {
         <span class="text-secondary"><?= number_format($totalProducts, 0, ',', '.') ?> sản phẩm</span>
     <?php endif; ?>
 </section>
+
+<?php if ($search === ''): ?>
+    <?php $vibe = ''; require __DIR__ . '/mood_form.php'; ?>
+<?php endif; ?>
 
 <form class="row g-2 align-items-end mb-4" method="get" action="index.php">
     <?php if ($search !== ''): ?><input type="hidden" name="q" value="<?= $escape($search) ?>"><?php endif; ?>

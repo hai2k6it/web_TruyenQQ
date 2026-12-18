@@ -22,6 +22,7 @@ COPY deploy/smartbook.ini /usr/local/etc/php/conf.d/smartbook.ini
 COPY *.php /var/www/html/
 COPY admin/ /var/www/html/admin/
 COPY ai_module/recommend.py /var/www/html/ai_module/recommend.py
+COPY ai_module/mood.py /var/www/html/ai_module/mood.py
 COPY assets/ /var/www/html/assets/
 COPY includes/ /var/www/html/includes/
 COPY pages/ /var/www/html/pages/

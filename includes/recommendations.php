@@ -59,11 +59,16 @@ function runRecommendationRanking(PDO $pdo, int $productId): ?array
     if (!function_exists('proc_open')) {
         return null;
     }
-
     $rows = $pdo->query("SELECT product_id, category_id, title, author, description, tags, price, stock FROM products WHERE status = 'active'");
     $payload = json_encode($rows->fetchAll(), JSON_INVALID_UTF8_SUBSTITUTE);
     $rows->closeCursor();
-    if ($payload === false) {
+    $ranking = runRecommendationProgram('recommend.py', [(string) $productId, '--stdin'], $payload, 8);
+    return $ranking !== null && array_is_list($ranking) ? $ranking : null;
+}
+
+function runRecommendationProgram(string $script, array $arguments, string|false $payload, int $timeout): ?array
+{
+    if ($payload === false || !function_exists('proc_open')) {
         return null;
     }
 
@@ -83,7 +88,7 @@ function runRecommendationRanking(PDO $pdo, int $productId): ?array
         $local = dirname(__DIR__) . '/ai_module/.venv/' . ($windows ? 'Scripts/python.exe' : 'bin/python');
         $python = getenv('SMART_BOOKSTORE_PYTHON') ?: (is_file($local) ? $local : 'python');
         $process = @proc_open(
-            [$python, dirname(__DIR__) . '/ai_module/recommend.py', (string) $productId, '--stdin'],
+            [$python, dirname(__DIR__) . '/ai_module/' . $script, ...$arguments],
             [$input, $output, ['file', $windows ? 'NUL' : '/dev/null', 'w']],
             $pipes,
             dirname(__DIR__)
@@ -92,7 +97,7 @@ function runRecommendationRanking(PDO $pdo, int $productId): ?array
             error_log('SmartBook: Could not start the recommendation process.');
             return null;
         }
-        $deadline = microtime(true) + 8;
+        $deadline = microtime(true) + $timeout;
         while (proc_get_status($process)['running']) {
             if (microtime(true) >= $deadline) {
                 proc_terminate($process, 9);
@@ -105,8 +110,8 @@ function runRecommendationRanking(PDO $pdo, int $productId): ?array
         proc_close($process);
         rewind($output);
         $decoded = json_decode((string) stream_get_contents($output, 65536), true);
-        if (!is_array($decoded) || !array_is_list($decoded)) {
-            error_log('SmartBook: Recommendation process returned no valid JSON. Check the configured Python and scikit-learn.');
+        if (!is_array($decoded)) {
+            error_log('SmartBook: Recommendation process returned no valid JSON. Check the configured Python environment.');
             return null;
         }
         return $decoded;

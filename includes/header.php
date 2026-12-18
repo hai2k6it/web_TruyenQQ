@@ -117,7 +117,7 @@ if ($documentRoot !== false && $projectRoot !== false && str_starts_with($projec
                     <li class="nav-item"><a class="nav-link" href="<?= $headerEscape($appBasePath) ?>/index.php?category=fantasy-phieu-luu">Fantasy & Phiêu lưu</a></li>
                     <li class="nav-item"><a class="nav-link" href="<?= $headerEscape($appBasePath) ?>/index.php?category=truyen-kinh-di">Kinh dị</a></li>
                 </ul>
-                <span class="slime-nav-sparkle"><i class="fa-solid fa-wand-magic-sparkles"></i> Tìm cuốn truyện hợp gu</span>
+                <a class="slime-nav-sparkle text-decoration-none" href="<?= $headerEscape($appBasePath) ?>/index.php#mood-finder"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Tìm cuốn truyện hợp gu</a>
             </div>
         </div>
     </nav>
