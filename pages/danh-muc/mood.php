@@ -23,6 +23,7 @@ if ($vibe !== '') {
 
 $reference = $books[$ranking['reference_id'] ?? 0] ?? null;
 $matches = $ranking['matches'] ?? [];
+$studySearch = $ranking['study_search'] ?? false;
 $pageTitle = 'Tìm truyện theo cảm xúc';
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $moodHeading = 'h1';
@@ -31,12 +32,12 @@ require __DIR__ . '/mood_form.php';
 ?>
 <?php if ($vibe !== ''): ?>
     <section class="bg-white rounded-3 p-3 p-md-4" aria-labelledby="mood-results-title">
-        <h2 id="mood-results-title" class="h5 mb-3">Truyện hợp gu đang còn hàng</h2>
+        <h2 id="mood-results-title" class="h5 mb-3"><?= $studySearch ? 'Kết quả tìm sách học tập' : 'Truyện hợp gu đang còn hàng' ?></h2>
         <?php if ($ranking === null): ?>
             <p role="status">SmartBook chưa xử lý được mô tả lúc này. Bạn có thể thử lại hoặc tìm theo tên sách.</p>
         <?php else: ?>
             <?php if ($ranking['requested']): ?>
-                <p class="text-secondary">Gu bạn muốn đọc là <?= $escape(implode(', ', $ranking['requested'])) ?>.</p>
+                <p class="text-secondary">Chủ đề bạn tìm là <?= $escape(mb_strtolower(implode(', ', $ranking['requested']))) ?>.</p>
             <?php endif; ?>
             <?php if ($ranking['excluded']): ?>
                 <p class="text-secondary">Đã lọc các truyện có dấu hiệu <?= $escape(mb_strtolower(implode(', ', $ranking['excluded']))) ?> trong dữ liệu kho.</p>
@@ -45,7 +46,11 @@ require __DIR__ . '/mood_form.php';
                 <p><strong><?= $escape($reference['title']) ?></strong> đang hết hàng. SmartBook dùng nội dung của cuốn này để tìm truyện còn hàng có điểm chung.</p>
             <?php endif; ?>
             <?php if (!$matches): ?>
-                <p>Chưa tìm thấy truyện còn hàng đủ gần với mô tả. Bạn có thể thử nêu một thể loại, cảm xúc hoặc tên truyện từng thích.</p>
+                <?php if ($studySearch): ?>
+                    <p>SmartBook chưa tìm thấy sách còn hàng chuyên về phương pháp học tập. Bạn có thể dùng ô tìm kiếm đầu trang để tìm sách theo môn học hoặc tên sách.</p>
+                <?php else: ?>
+                    <p>Chưa tìm thấy truyện còn hàng đủ gần với mô tả. Bạn có thể thử nêu một thể loại, cảm xúc hoặc tên truyện từng thích.</p>
+                <?php endif; ?>
             <?php elseif ($ranking['partial'] ?? false): ?>
                 <p>Kho hiện có các truyện khớp một phần mô tả. Điểm tương đồng được ghi dưới từng truyện.</p>
             <?php endif; ?>

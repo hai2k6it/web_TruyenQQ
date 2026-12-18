@@ -20,6 +20,11 @@ THEMES = {
     "power": ("Nhân vật chính áp đảo", "ba dao|main manh|main op|overpowered|vo doi|nhan vat chinh rat manh", "ba dao|overpowered|vo doi|manh nhat|bat ky quai vat nao chi bang mot dam|one punch man"),
     "secret": ("Giấu thân phận hoặc sức mạnh", "giau nghe|giau suc manh|giau than phan|than phan bi mat|hidden power|secret identity", "giau nghe|giau suc manh|giau than phan|than phan bi mat|hidden power|secret identity"),
     "gentle": ("Nhẹ nhàng, chữa lành", "nhe nhang|chua lanh|binh yen|thu gian|cozy|comfort read|feel good|doc buoi toi|thu thai", "nhe nhang|chua lanh|binh yen|thu gian|cozy|comfort read|feel good|heartwarming|wholesome|slice of life|daily life|country life|doi thuong|gentle humor"),
+    "study": (
+        "Phương pháp và kỹ năng học tập",
+        "hoc tap|viec hoc|tu hoc|ky nang hoc|phuong phap hoc|cach hoc|hoc hieu qua|on thi|luyen thi|ky thuat ghi nho|study skills|study techniques|how to study|learning strategies",
+        "hoc tap|ky nang hoc|phuong phap hoc|cach hoc|hoc hieu qua|on thi|luyen thi|ky thuat ghi nho|study skills|study techniques|how to study|learning strategies|learning how to learn|exam preparation",
+    ),
     "school": ("Học đường", "hoc duong|tuoi hoc tro|hoc tro|truong hoc|hoc sinh|school|ban cung lop", "hoc duong|tuoi hoc tro|hoc tro|truong hoc|high school|middle school|boarding school|schoolgirl|school students|schools in fiction|truong cap ba"),
     "comedy": ("Hài hước", "hai huoc|vui nhon|giai tri|de cuoi|comedy|funny|humor", "hai huoc|vui nhon|comedy|funny|humor|humour|humorous|satire"),
     "supernatural": ("Siêu nhiên", "sieu nhien|paranormal|supernatural|phep thuat|phu thuy|ma quai|tam linh", "sieu nhien|paranormal|supernatural|phep thuat|phu thuy|magic|witch|witches|psychic|vampire|ghost|ma quai|tam linh"),
@@ -30,7 +35,7 @@ THEMES = {
     "mystery": ("Trinh thám", "trinh tham|pha an|tham tu|detective|mystery", "trinh tham|pha an|tham tu|detective|mystery"),
 }
 
-STOP_WORDS = set("toi minh ban muon tim goi y cho sach truyen cuon quyen bo nao co mot ve doc thi cung kieu nhu voi va hoac nhung nhan vat chinh main rat the loai hay noi dung yeu to de khong chi duoc la cua the and the with this that from for book novel fiction story published thong tin lan dau nam xuat ban chu de".split())
+STOP_WORDS = set("toi minh ban muon tim goi y cho sach truyen cuon quyen bo tap vol volume nao co mot ve doc thi cung kieu nhu voi va hoac nhung nhan vat chinh main rat the loai hay noi dung yeu to de khong chi duoc la cua the and the with this that from for book novel fiction story published thong tin lan dau nam xuat ban chu de".split())
 NONFICTION_CATEGORIES = {"sach-cntt", "sach-kinh-doanh", "sach-phat-trien-ban-than"}
 NEGATION = r"\b(?:khong(?:\s+(?:muon|thich|can|co|bi|qua|doc|nen))*|tranh|no|without|it)\s+"
 
@@ -75,7 +80,8 @@ def build_index(documents):
         # Imported youth labels may describe the catalog grouping without establishing a school setting.
         evidence_tags = re.sub(r"^(?:teen school romance thanh xuan hoc duong|young adult romance tuoi hoc tro tinh cam)\b", "", tags)
         combined = f"{title} {evidence_tags} {description}"
-        themes = [key for key, regex in CATALOG_PATTERNS.items() if regex.search(combined)]
+        # Study guides need explicit evidence in a title or tag, not a passing mention in a plot.
+        themes = [key for key, regex in CATALOG_PATTERNS.items() if regex.search(f"{title} {evidence_tags}" if key == "study" else combined)]
         if category == "truyen-kinh-di" and "horror" not in themes:
             themes.append("horror")
         counts = tokens(f"{title} {tags} {description}") + tokens(tags) + tokens(title)
@@ -186,6 +192,7 @@ def rank(query, catalog, cache_file=None, seed_file=None):
     result = {
         "requested": [THEMES[theme][0] for theme in THEMES if theme in wanted],
         "excluded": [THEMES[theme][0] for theme in THEMES if theme in excluded],
+        "study_search": "study" in wanted,
         "reference_id": None,
         "matches": [],
     }
@@ -201,10 +208,14 @@ def rank(query, catalog, cache_file=None, seed_file=None):
     candidates = []
     for product in catalog:
         product_id = int(product["product_id"])
-        if int(product["stock"]) <= 0 or product_id == result["reference_id"] or product["slug"] in NONFICTION_CATEGORIES:
+        if int(product["stock"]) <= 0 or product_id == result["reference_id"]:
             continue
         row = index["products"][str(product_id)]
         themes = set(row["themes"])
+        if result["study_search"] and "study" not in themes:
+            continue
+        if not result["study_search"] and product["slug"] in NONFICTION_CATEGORIES:
+            continue
         if themes & excluded or (wanted & {"gentle", "comedy"} and "horror" in themes and "horror" not in wanted):
             continue
         if "school" in wanted and "school" not in themes:
