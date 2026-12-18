@@ -3,15 +3,26 @@ declare(strict_types=1);
 
 function resetMailSettings(): ?array
 {
-    $apiKey = trim((string) getenv('RESEND_API_KEY'));
     $from = trim((string) getenv('SMARTBOOK_RESET_EMAIL_FROM'));
     $publicUrl = rtrim(trim((string) getenv('SMARTBOOK_PUBLIC_URL')), '/');
-    if ($apiKey === '' || !filter_var($from, FILTER_VALIDATE_EMAIL)
+    if (!filter_var($from, FILTER_VALIDATE_EMAIL)
         || !filter_var($publicUrl, FILTER_VALIDATE_URL) || parse_url($publicUrl, PHP_URL_SCHEME) !== 'https'
         || !function_exists('curl_init')) {
         return null;
     }
-    return ['key' => $apiKey, 'from' => $from, 'url' => $publicUrl];
+
+    $provider = strtolower(trim((string) getenv('SMARTBOOK_RESET_EMAIL_PROVIDER'))) ?: 'resend';
+    $settings = ['provider' => $provider, 'from' => $from, 'url' => $publicUrl];
+    if ($provider === 'gmail') {
+        $oauth = [
+            'client_id' => trim((string) getenv('GMAIL_CLIENT_ID')),
+            'client_secret' => trim((string) getenv('GMAIL_CLIENT_SECRET')),
+            'refresh_token' => trim((string) getenv('GMAIL_REFRESH_TOKEN')),
+        ];
+        return in_array('', $oauth, true) ? null : $settings + $oauth;
+    }
+    $apiKey = trim((string) getenv('RESEND_API_KEY'));
+    return $provider === 'resend' && $apiKey !== '' ? $settings + ['key' => $apiKey] : null;
 }
 
 function resetAccountFingerprint(string $email, string $passwordHash): string
@@ -34,31 +45,88 @@ function resetWithinRateLimit(PDO $pdo, string $client): bool
     return $statement->fetchColumn() !== false;
 }
 
-function resetSendLink(array $mail, string $recipient, string $token): bool
+function resetMailPost(string $url, string $body, array $headers, string $stage): ?array
 {
-    $link = $mail['url'] . '/reset-password.php#' . $token;
-    $message = "Bạn vừa yêu cầu đặt lại mật khẩu SmartBook. Mở liên kết sau trong 20 phút:\n$link\n\nNếu bạn không yêu cầu, hãy bỏ qua email này.";
-    $curl = curl_init('https://api.resend.com/emails');
+    $curl = curl_init($url);
     curl_setopt_array($curl, [
         CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode([
-            'from' => 'SmartBook <' . $mail['from'] . '>',
-            'to' => [$recipient],
-            'subject' => 'Đặt lại mật khẩu SmartBook',
-            'text' => $message,
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $mail['key'], 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => $body,
+        CURLOPT_HTTPHEADER => $headers,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 4,
         CURLOPT_TIMEOUT => 8,
     ]);
     $response = curl_exec($curl);
     $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-    if ($response === false || $status < 200 || $status >= 300) {
-        error_log('SmartBook: reset email provider returned HTTP ' . $status);
+    $result = is_string($response) ? json_decode($response, true) : null;
+    if ($status < 200 || $status >= 300 || !is_array($result)) {
+        error_log("SmartBook password reset: $stage failed (HTTP $status).");
+        return null;
+    }
+    return $result;
+}
+
+function resetSendViaGmail(array $mail, string $recipient, string $subject, string $message): bool
+{
+    $oauth = resetMailPost(
+        'https://oauth2.googleapis.com/token',
+        http_build_query([
+            'grant_type' => 'refresh_token',
+            'client_id' => $mail['client_id'],
+            'client_secret' => $mail['client_secret'],
+            'refresh_token' => $mail['refresh_token'],
+        ]),
+        ['Content-Type: application/x-www-form-urlencoded'],
+        'Gmail authorization'
+    );
+    $accessToken = $oauth['access_token'] ?? null;
+    if (!is_string($accessToken) || $accessToken === '' || preg_match('/[\r\n]/', $accessToken)) {
         return false;
     }
-    return true;
+
+    $mime = implode("\r\n", [
+        'Date: ' . gmdate('D, d M Y H:i:s O'),
+        'From: SmartBook <' . $mail['from'] . '>',
+        'To: <' . $recipient . '>',
+        'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: base64',
+        '',
+        chunk_split(base64_encode($message), 76, "\r\n"),
+    ]);
+    $sent = resetMailPost(
+        'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+        json_encode(['raw' => rtrim(strtr(base64_encode($mime), '+/', '-_'), '=')], JSON_THROW_ON_ERROR),
+        ['Authorization: Bearer ' . $accessToken, 'Content-Type: application/json'],
+        'Gmail delivery'
+    );
+    return is_string($sent['id'] ?? null) && $sent['id'] !== '';
+}
+
+function resetSendLink(array $mail, string $recipient, string $token): bool
+{
+    if (!filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    $link = $mail['url'] . '/reset-password.php#' . $token;
+    $subject = 'Đặt lại mật khẩu SmartBook';
+    $message = "Bạn vừa yêu cầu đặt lại mật khẩu SmartBook. Mở liên kết sau trong 20 phút:\n$link\n\nNếu bạn không yêu cầu, hãy bỏ qua email này.";
+    if ($mail['provider'] === 'gmail') {
+        return resetSendViaGmail($mail, $recipient, $subject, $message);
+    }
+    $sent = resetMailPost(
+        'https://api.resend.com/emails',
+        json_encode([
+            'from' => 'SmartBook <' . $mail['from'] . '>',
+            'to' => [$recipient],
+            'subject' => $subject,
+            'text' => $message,
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+        ['Authorization: Bearer ' . $mail['key'], 'Content-Type: application/json'],
+        'Resend delivery'
+    );
+    return is_string($sent['id'] ?? null) && $sent['id'] !== '';
 }
 
 function requestPasswordReset(PDO $pdo, array $mail, string $email, string $client): void

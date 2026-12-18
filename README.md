@@ -145,4 +145,7 @@ Khi gửi đến OpenAI, hệ thống đính kèm tối đa tám tin nhắn gầ
 
 ### Đặt lại mật khẩu
 
-Chạy `database/migrate_password_reset.sql` sau khi tạo bảng tài khoản. Trên Render có thể đặt `SMARTBOOK_INSTALL_PASSWORD_RESET=1` cho một lần triển khai. Thêm `RESEND_API_KEY`, `SMARTBOOK_RESET_EMAIL_FROM` (địa chỉ thuộc tên miền đã xác minh trên Resend) và `SMARTBOOK_PUBLIC_URL` (địa chỉ HTTPS của SmartBook). Mở **Đăng nhập → Quên mật khẩu?** để yêu cầu liên kết có hiệu lực trong 20 phút.
+Chạy `database/migrate_password_reset.sql` sau khi tạo bảng tài khoản. Trên Render có thể đặt `SMARTBOOK_INSTALL_PASSWORD_RESET=1` cho một lần triển khai. Đặt `SMARTBOOK_PUBLIC_URL` là địa chỉ HTTPS của SmartBook. Mở **Đăng nhập → Quên mật khẩu?** để yêu cầu liên kết có hiệu lực trong 20 phút.
+
+- **Gmail API:** Bật Gmail API trong Google Cloud và tạo ứng dụng OAuth. Chỉ cấp phạm vi `https://www.googleapis.com/auth/gmail.send` cho tài khoản Gmail dùng để gửi. Đặt `SMARTBOOK_RESET_EMAIL_PROVIDER=gmail`, `SMARTBOOK_RESET_EMAIL_FROM` là Gmail đã cấp quyền và thêm `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` trong Render Environment. Khi lấy refresh token qua [Google OAuth Playground](https://developers.google.com/oauthplayground/), dùng thông tin OAuth của chính ứng dụng và thêm `https://developers.google.com/oauthplayground` vào danh sách redirect URI của Web application. Refresh token của ứng dụng External ở trạng thái Testing thường hết hạn sau 7 ngày.
+- **Resend:** Đặt `SMARTBOOK_RESET_EMAIL_PROVIDER=resend`, `RESEND_API_KEY` và `SMARTBOOK_RESET_EMAIL_FROM` là địa chỉ thuộc tên miền đã xác minh trên Resend.
