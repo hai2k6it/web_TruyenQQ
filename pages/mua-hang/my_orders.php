@@ -88,7 +88,16 @@ $pageTitle = 'Đơn hàng của tôi';
 require dirname(__DIR__, 2) . '/includes/header.php';
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 ?>
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2"><div><h1 class="h3 mb-1">Đơn hàng của tôi</h1><p class="text-secondary mb-0">Xin chào, <?= $escape($_SESSION['user']['fullname'] ?? '') ?></p></div><a class="btn btn-outline-secondary btn-sm" href="logout.php">Đăng xuất</a></div>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h3 mb-1">Đơn hàng của tôi</h1>
+        <p class="text-secondary mb-0">Xin chào, <?= $escape($_SESSION['user']['fullname'] ?? '') ?></p>
+    </div>
+    <form method="post" action="logout.php">
+        <input type="hidden" name="csrf_token" value="<?= $escape($_SESSION['csrf_token']) ?>">
+        <button class="btn btn-outline-secondary btn-sm" type="submit">Đăng xuất</button>
+    </form>
+</div>
 <?php if ($notice !== ''): ?><div class="alert alert-success"><?= $escape($notice) ?></div><?php endif; ?><?php foreach ($errors as $error): ?><div class="alert alert-danger"><?= $escape($error) ?></div><?php endforeach; ?><p><a href="profile.php">Thông tin tài khoản và địa chỉ giao hàng</a></p>
 <?php if ($orders === []): ?>
     <div class="bg-white rounded-3 p-5 text-center"><p class="mb-3">Bạn chưa có đơn hàng nào.</p><a class="btn btn-primary" href="index.php">Khám phá sản phẩm</a></div>

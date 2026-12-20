@@ -125,3 +125,7 @@ if ($documentRoot !== false && $projectRoot !== false && str_starts_with($projec
 </header>
 <script defer src="<?= $headerEscape($appBasePath) ?>/assets/js/search-suggestions.js?v=discovery-keywords"></script>
 <main class="container py-4">
+<?php if (!empty($_SESSION['logout_retry'])): ?>
+    <?php unset($_SESSION['logout_retry']); ?>
+    <p class="alert alert-warning" role="status">Yêu cầu đăng xuất đã hết hiệu lực. Bạn có thể bấm Đăng xuất lại trên thanh đầu trang.</p>
+<?php endif; ?>
