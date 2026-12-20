@@ -4,6 +4,9 @@
     if (!input || !box) return;
     const form = input.closest('form');
     const base = form.action.replace(/index\.php(?:\?.*)?$/, '');
+    const keywords = JSON.parse(input.dataset.keywords || '[]');
+    const normalise = (value) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+        .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim();
     let timer;
     let controller;
     let active = -1;
@@ -18,6 +21,9 @@
     };
     const render = (items) => {
         box.replaceChildren();
+        active = -1;
+        const query = input.value.trim();
+        const key = normalise(query);
         items.forEach((item) => {
             const link = document.createElement('a');
             link.className = 'book-search-suggestion';
@@ -30,18 +36,33 @@
             link.append(title, info);
             box.append(link);
         });
-        const all = document.createElement('a');
-        all.className = 'book-search-all';
-        all.href = `${base}index.php?q=${encodeURIComponent(input.value.trim())}`;
-        all.textContent = 'Xem tất cả kết quả';
-        box.append(all);
+        const appendLink = (url, label) => {
+            const link = document.createElement('a');
+            link.className = 'book-search-all';
+            link.href = base + url;
+            link.textContent = label;
+            box.append(link);
+        };
+        const topics = keywords.filter((topic) => !key || topic.query.split('|').some((phrase) =>
+            phrase.startsWith(key) || ` ${key} `.includes(` ${phrase} `)));
+        topics.slice(0, key ? 3 : 6).forEach(({ label, example }) => {
+            appendLink(`index.php?q=${encodeURIComponent(example)}`, label);
+        });
+        if (query) {
+            if (items.length === 0) {
+                appendLink(`index.php?vibe=${encodeURIComponent(query)}#mood-finder`, 'Tìm theo cảm xúc');
+            }
+            appendLink(`index.php?q=${encodeURIComponent(query)}`, 'Xem tất cả kết quả');
+        }
         box.hidden = false;
         input.setAttribute('aria-expanded', 'true');
     };
-    input.addEventListener('input', () => {
+    const update = () => {
         close();
         const query = input.value.trim();
-        if (query.length < 2 || query.length > 80) return;
+        if (!query) return render([]);
+        if (query.length < 2) return;
+        if (query.length > 80) return render([]);
         timer = setTimeout(async () => {
             const request = new AbortController();
             controller = request;
@@ -50,9 +71,11 @@
                 if (!response.ok) throw new Error('Search failed');
                 const items = await response.json();
                 if (!request.signal.aborted) render(items);
-            } catch (error) { if (!request.signal.aborted) close(); }
+            } catch (error) { if (!request.signal.aborted) render([]); }
         }, 180);
-    });
+    };
+    input.addEventListener('focus', update);
+    input.addEventListener('input', update);
     input.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') return close();
         if (box.hidden) return;

@@ -42,15 +42,49 @@ function catalogSearchField(string $column): string
     return "LOWER(extensions.unaccent(TRANSLATE($column, 'Đđ', 'Dd')))";
 }
 
+function discoveryKeywordProfiles(): array
+{
+    static $profiles = null;
+    return $profiles ??= json_decode(file_get_contents(__DIR__ . '/discovery_keywords.json'), true, 512, JSON_THROW_ON_ERROR);
+}
+
+function discoveryKeywordExamples(): array
+{
+    return array_column(discoveryKeywordProfiles(), 'example', 'label');
+}
+
+function catalogHasDiscoveryKeyword(string $query): bool
+{
+    $text = ' ' . catalogSearchKey($query) . ' ';
+    foreach (discoveryKeywordProfiles() as $profile) {
+        foreach (explode('|', $profile['query']) as $phrase) {
+            if (str_contains($text, ' ' . $phrase . ' ')) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 function catalogSeriesProfile(string $query): ?array
 {
-    if (preg_match('/\b(?:(?:7|bay) vien ngoc rong|ngoc rong|dragon ?ball|son ?goku|goku)\b/', catalogSearchKey($query)) === 1) {
+    $key = catalogSearchKey($query);
+    if (preg_match('/\b(?:(?:7|bay) vien ngoc rong|ngoc rong|dragon ?ball|son ?goku|goku)\b/', $key) === 1) {
         return [
             'titles' => ['dragon ball', 'dragonball', 'ngoc rong'],
             'category' => 'truyen-tranh',
             'traits' => ['action', 'hanh dong', 'martial arts', 'vo thuat', 'fighting', 'battle', 'sieu anh hung'],
             'bonus' => ['fantasy', 'gia tuong', 'adventure', 'phieu luu', 'shonen'],
             'label' => 'manga hành động và võ thuật',
+        ];
+    }
+    if (preg_match('/^(?:(?:truyen |manga )?(?:tham tu lung danh |detective )?conan|case closed)(?: (?:manga|(?:tap|vol|volume) [0-9]+))*$/', $key) === 1) {
+        return [
+            'titles' => ['detective conan', 'thám tử lừng danh conan', 'case closed'],
+            'category' => 'truyen-tranh',
+            'traits' => explode('|', discoveryKeywordProfiles()['mystery']['evidence']),
+            'bonus' => ['manga', 'truyen tranh'],
+            'label' => 'truyện tranh trinh thám và phá án',
         ];
     }
     return null;

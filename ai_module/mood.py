@@ -12,6 +12,9 @@ from pathlib import Path
 if os.name == "posix":
     import fcntl
 
+KEYWORDS_FILE = Path(__file__).resolve().parents[1] / "includes" / "discovery_keywords.json"
+KEYWORDS_SOURCE = KEYWORDS_FILE.read_bytes()
+
 
 # Query synonyms and catalog evidence are separate so a broad tag does not imply a specific trope.
 THEMES = {
@@ -36,6 +39,10 @@ THEMES = {
 }
 
 STOP_WORDS = set("toi minh ban muon tim goi y cho sach truyen cuon quyen bo tap vol volume nao co mot ve doc thi cung kieu nhu voi va hoac nhung nhan vat chinh main rat the loai hay noi dung yeu to de khong chi duoc la cua the and the with this that from for book novel fiction story published thong tin lan dau nam xuat ban chu de".split())
+for key, profile in json.loads(KEYWORDS_SOURCE).items():
+    THEMES[key] = (profile["label"], profile["query"], profile["evidence"])
+
+FICTION_THEME_CATEGORIES = {"truyen-kinh-di": "horror", "truyen-hai-huoc": "comedy", "truyen-lang-man": "romance"}
 NONFICTION_CATEGORIES = {"sach-cntt", "sach-kinh-doanh", "sach-phat-trien-ban-than"}
 STUDY_SUBJECT_LABELS = {
     "sach-phat-trien-ban-than": "Giáo trình tâm lý học",
@@ -89,8 +96,9 @@ def build_index(documents):
         combined = f"{title} {evidence_tags} {description}"
         # Study guides need explicit evidence in a title or tag, not a passing mention in a plot.
         themes = [key for key, regex in CATALOG_PATTERNS.items() if regex.search(f"{title} {evidence_tags}" if key == "study" else combined)]
-        if category == "truyen-kinh-di" and "horror" not in themes:
-            themes.append("horror")
+        category_theme = FICTION_THEME_CATEGORIES.get(category)
+        if category_theme and category_theme not in themes:
+            themes.append(category_theme)
         counts = tokens(f"{title} {tags} {description}") + tokens(tags) + tokens(title)
         counts.update({f"theme:{theme}": 5 for theme in themes})
         frequencies.update(counts.keys())
@@ -133,7 +141,7 @@ def write_index(path, digest, index):
 
 def load_index(documents, cache_file=None, seed_file=None):
     payload = json.dumps(documents, ensure_ascii=False).encode()
-    digest = hashlib.sha256(Path(__file__).read_bytes() + payload).hexdigest()
+    digest = hashlib.sha256(Path(__file__).read_bytes() + KEYWORDS_SOURCE + payload).hexdigest()
     for path in (cache_file, seed_file):
         cached = read_index(path, digest) if path else None
         if cached is not None:
@@ -252,6 +260,9 @@ def rank(query, catalog, cache_file=None, seed_file=None):
     query_vector = vector(counts, index["idf"])
     reference_data = index["products"].get(str(result["reference_id"]))
     candidates = []
+    lighter_options = []
+    lighter_themes = {"gentle", "comedy"} - excluded
+    allow_lighter_options = wanted == {"uplifting"} and not reference
     for product in catalog:
         product_id = int(product["product_id"])
         if int(product["stock"]) <= 0 or product_id == result["reference_id"]:
@@ -262,13 +273,21 @@ def rank(query, catalog, cache_file=None, seed_file=None):
             continue
         if not result["study_search"] and product["slug"] in NONFICTION_CATEGORIES:
             continue
-        if themes & excluded or (wanted & {"gentle", "comedy"} and "horror" in themes and "horror" not in wanted):
+        if themes & excluded or (wanted & {"uplifting", "gentle", "comedy"} and "horror" in themes and "horror" not in wanted):
             continue
         if "school" in wanted and "school" not in themes:
             continue
         if {"school", "supernatural"} <= wanted and "supernatural" not in themes:
             continue
         matched = wanted & themes
+        lighter_match = themes & lighter_themes
+        has_heavier_theme = themes & {"drama", "action", "mystery"}
+        if allow_lighter_options and not matched and lighter_match and not has_heavier_theme:
+            lighter_options.append((
+                2 * ("gentle" in lighter_match) + ("comedy" in lighter_match),
+                int(product["stock"]),
+                {"product_id": product_id, "reasons": [THEMES[key][0] for key in THEMES if key in lighter_match], "shared_context": []},
+            ))
         similarity = cosine(query_vector, row["vector"])
         reference_score = cosine(reference_data["vector"], row["vector"]) if reference_data else 0
         if wanted and not matched and reference_score < 0.24:
@@ -289,6 +308,10 @@ def rank(query, catalog, cache_file=None, seed_file=None):
     candidates.sort(key=lambda item: item[:3], reverse=True)
     result["matches"] = [item[3] for item in candidates[:5]]
     result["partial"] = bool(wanted) and not any(item[0] for item in candidates)
+    if not result["matches"] and lighter_options:
+        lighter_options.sort(key=lambda item: item[:2], reverse=True)
+        result["matches"] = [item[2] for item in lighter_options[:5]]
+        result["mood_alternatives"] = True
     if wanted == {"study"} and not result["matches"] and not reference and not excluded:
         result["matches"] = study_alternatives(query, catalog)
         result["study_alternatives"] = bool(result["matches"])

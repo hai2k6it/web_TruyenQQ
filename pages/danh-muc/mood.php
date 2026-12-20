@@ -6,19 +6,7 @@ require_once dirname(__DIR__, 2) . '/includes/recommendations.php';
 $books = [];
 $ranking = null;
 if ($vibe !== '') {
-    $rows = $pdo->query("SELECT p.product_id, p.title, p.author, p.description, p.tags, p.price, p.stock, p.image_url, c.slug
-        FROM products p JOIN categories c ON c.category_id = p.category_id WHERE p.status = 'active' ORDER BY p.product_id");
-    $books = array_column($rows->fetchAll(), null, 'product_id');
-    $rows->closeCursor();
-
-    $catalog = [];
-    foreach ($books as $book) {
-        $catalog[] = array_intersect_key($book, array_flip(['product_id', 'title', 'description', 'tags', 'stock', 'slug']));
-    }
-    $cacheDir = recommendationCacheDirectory();
-    $arguments = is_dir($cacheDir) || @mkdir($cacheDir, 0700, true) ? [$cacheDir . DIRECTORY_SEPARATOR . 'mood.json'] : [];
-    $payload = json_encode(['query' => $vibe, 'catalog' => $catalog], JSON_INVALID_UTF8_SUBSTITUTE);
-    $ranking = runRecommendationProgram('mood.py', $arguments, $payload, 8);
+    [$books, $ranking] = rankMoodProducts($pdo, $vibe);
 }
 
 $reference = $books[$ranking['reference_id'] ?? 0] ?? null;
@@ -53,8 +41,10 @@ require __DIR__ . '/mood_form.php';
                 <?php endif; ?>
             <?php elseif ($ranking['study_alternatives'] ?? false): ?>
                 <p>Kho chưa có sách chuyên về phương pháp học tập. Bạn có thể tham khảo các giáo trình và sách nhập môn đang còn hàng dưới đây.</p>
+            <?php elseif ($ranking['mood_alternatives'] ?? false): ?>
+                <p>Kho chưa tìm được truyện khớp sát cảm xúc này. Dưới đây là truyện nhẹ nhàng hoặc hài hước đang còn hàng.</p>
             <?php elseif ($ranking['partial'] ?? false): ?>
-                <p>Kho hiện có các truyện khớp một phần mô tả. Điểm tương đồng được ghi dưới từng truyện.</p>
+                <p>Kho hiện có các truyện khớp một phần mô tả. Mỗi truyện có ghi lại những điểm chung tìm được.</p>
             <?php endif; ?>
         <?php endif; ?>
         <?php if ($matches): ?>

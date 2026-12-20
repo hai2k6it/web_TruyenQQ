@@ -7,6 +7,7 @@ if (!isset($_SESSION['csrf_token'])) {
 }
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/catalog_search.php';
 
 $headerCategories = [];
 try {
@@ -87,7 +88,7 @@ if ($documentRoot !== false && $projectRoot !== false && str_starts_with($projec
             </div>
             <form class="slime-search" action="<?= $headerEscape($appBasePath) ?>/index.php" method="get" role="search" autocomplete="off">
                 <label class="visually-hidden" for="siteBookSearch">Tìm sách và truyện</label>
-                <input id="siteBookSearch" type="search" name="q" maxlength="160" placeholder="Tìm sách, truyện, tác giả..." value="<?= $headerEscape(is_string($_GET['q'] ?? null) ? $_GET['q'] : '') ?>" aria-controls="bookSearchSuggestions" aria-expanded="false">
+                <input id="siteBookSearch" type="search" name="q" maxlength="160" placeholder="Tìm tên truyện, thể loại, tác giả..." value="<?= $headerEscape(is_string($_GET['q'] ?? null) ? $_GET['q'] : '') ?>" data-keywords="<?= $headerEscape(json_encode(array_values(discoveryKeywordProfiles()), JSON_UNESCAPED_UNICODE)) ?>" aria-controls="bookSearchSuggestions" aria-expanded="false">
                 <button type="submit" aria-label="Tìm kiếm"><i class="fa-solid fa-magnifying-glass"></i></button>
                 <div id="bookSearchSuggestions" class="book-search-suggestions" role="listbox" hidden></div>
             </form>
@@ -122,5 +123,5 @@ if ($documentRoot !== false && $projectRoot !== false && str_starts_with($projec
         </div>
     </nav>
 </header>
-<script defer src="<?= $headerEscape($appBasePath) ?>/assets/js/search-suggestions.js"></script>
+<script defer src="<?= $headerEscape($appBasePath) ?>/assets/js/search-suggestions.js?v=discovery-keywords"></script>
 <main class="container py-4">

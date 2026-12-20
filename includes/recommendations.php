@@ -54,6 +54,37 @@ function recommendationCacheDirectory(): string
         . 'smartbook-recommendations-v2-' . substr(hash('sha256', $scope), 0, 12);
 }
 
+function rankMoodProducts(PDO $pdo, string $query, string $category = '', int|false $minPrice = false, int|false $maxPrice = false): array
+{
+    $sql = "SELECT p.product_id, p.title, p.author, p.description, p.tags, p.price, p.stock, p.image_url, c.slug, c.name AS category_name
+        FROM products p JOIN categories c ON c.category_id = p.category_id WHERE p.status = 'active'";
+    $parameters = [];
+    if ($category !== '') {
+        $sql .= ' AND c.slug = :category';
+        $parameters['category'] = $category;
+    }
+    if ($minPrice !== false) {
+        $sql .= ' AND p.price >= :price_min';
+        $parameters['price_min'] = $minPrice;
+    }
+    if ($maxPrice !== false) {
+        $sql .= ' AND p.price <= :price_max';
+        $parameters['price_max'] = $maxPrice;
+    }
+    $statement = $pdo->prepare($sql . ' ORDER BY p.product_id');
+    $statement->execute($parameters);
+    $books = array_column($statement->fetchAll(PDO::FETCH_ASSOC), null, 'product_id');
+    $statement->closeCursor();
+
+    $catalogFields = array_flip(['product_id', 'title', 'description', 'tags', 'stock', 'slug']);
+    $catalog = array_map(static fn (array $book): array => array_intersect_key($book, $catalogFields), array_values($books));
+    $cacheDir = recommendationCacheDirectory();
+    $arguments = is_dir($cacheDir) || @mkdir($cacheDir, 0700, true) || is_dir($cacheDir)
+        ? [$cacheDir . DIRECTORY_SEPARATOR . 'mood.json'] : [];
+    $payload = json_encode(['query' => $query, 'catalog' => $catalog], JSON_INVALID_UTF8_SUBSTITUTE);
+    return [$books, runRecommendationProgram('mood.py', $arguments, $payload, 8)];
+}
+
 function runRecommendationRanking(PDO $pdo, int $productId): ?array
 {
     if (!function_exists('proc_open')) {

@@ -1,0 +1,38 @@
+{
+    "uplifting": {
+        "label": "Vui vẻ, tích cực",
+        "query": "hanh phuc|vui ve|tuoi vui|vui tuoi|yeu doi|lac quan|tich cuc|am ap|feel good|uplifting|heartwarming|wholesome",
+        "evidence": "yeu doi|lac quan|am ap|feel good|uplifting|heartwarming|wholesome|life affirming|warmhearted",
+        "example": "hạnh phúc"
+    },
+    "gentle": {
+        "label": "Nhẹ nhàng, chữa lành",
+        "query": "nhe nhang|chua lanh|binh yen|thu gian|an ui|de chiu|cozy|comfort read|doc buoi toi|thu thai|doi thuong",
+        "evidence": "nhe nhang|chua lanh|binh yen|thu gian|cozy|comfort read|slice of life|daily life|country life|doi thuong|gentle humor|gentle humour|comforting",
+        "example": "nhẹ nhàng, chữa lành, không drama"
+    },
+    "comedy": {
+        "label": "Hài hước",
+        "query": "hai huoc|vui nhon|vui tinh|hai kich|giai tri|de cuoi|cuoi ra nuoc mat|comedy|funny|humor|humour",
+        "evidence": "hai huoc|vui nhon|comedy|funny|humor|humour|humorous|fiction humorous",
+        "example": "truyện hài hước"
+    },
+    "romance": {
+        "label": "Tình cảm",
+        "query": "tinh cam|tinh yeu|lang man|romance|ngon tinh|tinh dau|ngot ngao|yeu duong",
+        "evidence": "tinh cam|tinh yeu|lang man|romance|ngon tinh|love stories|love in adolescence",
+        "example": "truyện tình cảm"
+    },
+    "mystery": {
+        "label": "Trinh thám",
+        "query": "trinh tham|pha an|tham tu|dieu tra|suy luan|bi an|detective|mystery",
+        "evidence": "trinh tham|pha an|tham tu|suy luan|detective|mystery|crime fiction|whodunit",
+        "example": "truyện trinh thám"
+    },
+    "horror": {
+        "label": "Kinh dị",
+        "query": "kinh di|truyen ma|horror|rung ron|ma quy|dang so",
+        "evidence": "kinh di|horror|rung ron|macabre|ghost stories|supernatural horror",
+        "example": "truyện ma"
+    }
+}

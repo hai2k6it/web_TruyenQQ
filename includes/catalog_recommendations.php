@@ -11,7 +11,22 @@ function catalogRelatedSearch(PDO $pdo, string $search, ?array $series, string $
     $label = $series['label'] ?? implode(' và ', array_column($wanted, 'label'));
 
     if ($outOfStockTitle !== null && $series === null && !$wanted && !$excluded) {
-        return [recommendBySharedTags($pdo, $outOfStockTitle, $minPrice, $maxPrice), ''];
+        $related = recommendBySharedTags($pdo, $outOfStockTitle, $minPrice, $maxPrice);
+        if ($related !== []) {
+            return [$related, ''];
+        }
+        $sourceQuery = $pdo->prepare('SELECT title FROM products WHERE product_id = :id');
+        $sourceQuery->execute(['id' => $outOfStockTitle]);
+        $sourceTitle = $sourceQuery->fetchColumn();
+        $sourceQuery->closeCursor();
+        if (is_string($sourceTitle)) {
+            return catalogMoodAlternatives($pdo, 'giống ' . $sourceTitle, $category, $minPrice, $maxPrice);
+        }
+    }
+
+    // Emotion queries need the same evidence and exclusions as the mood finder.
+    if ($series === null && !$wanted && !$excluded && catalogHasDiscoveryKeyword($search)) {
+        return catalogMoodAlternatives($pdo, $search, $category, $minPrice, $maxPrice);
     }
 
     $stopWords = explode(' ', 'sach book books truyen tieu thuyet novel tap vol tim kiem muon can cho toi minh ban goi y doc mot nhung cuon ve co va the loai noi dung tuong tu hoac cua voi hay nhat');
@@ -92,4 +107,19 @@ function catalogRelatedSearch(PDO $pdo, string $search, ?array $series, string $
         [$right['_relevance'], $right['stock'], $right['product_id']] <=> [$left['_relevance'], $left['stock'], $left['product_id']]);
 
     return [array_slice($matches, 0, 6), $label];
+}
+
+function catalogMoodAlternatives(PDO $pdo, string $query, string $category, int|false $minPrice, int|false $maxPrice): array
+{
+    [$books, $ranking] = rankMoodProducts($pdo, $query, $category, $minPrice, $maxPrice);
+    $matches = [];
+    foreach ($ranking['matches'] ?? [] as $match) {
+        $book = $books[$match['product_id']] ?? null;
+        if ($book === null || (int) $book['stock'] <= 0) {
+            continue;
+        }
+        $book['reason'] = implode(' · ', $match['reasons'] ?: $match['shared_context']);
+        $matches[] = $book;
+    }
+    return [$matches, '', !empty($ranking['mood_alternatives'])];
 }

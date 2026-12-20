@@ -87,7 +87,10 @@ if (!$invalidPriceRange) {
     $searchKey = catalogSearchKey($search);
     if ($searchKey !== '') {
         $titleField = catalogSearchField('p.title');
-        $titlePattern = '(^|[^a-z0-9])' . str_replace(' ', '[^a-z0-9]+', $searchKey) . '([^a-z0-9]|$)';
+        $titleKeys = array_unique(array_merge([$searchKey], array_map('catalogSearchKey', $series['titles'] ?? [])));
+        $titlePattern = '(^|[^a-z0-9])(' . implode('|', array_map(
+            static fn (string $key): string => str_replace(' ', '[^a-z0-9]+', $key), $titleKeys
+        )) . ')([^a-z0-9]|$)';
         $countSql .= ", COUNT(*) FILTER (WHERE p.stock > 0 AND $titleField ~ :stocked_title) AS stocked_titles"
             . ", MIN(p.product_id) FILTER (WHERE p.stock = 0 AND $titleField ~ :unavailable_title) AS unavailable_title";
         $countParameters[':stocked_title'] = $titlePattern;
@@ -124,8 +127,11 @@ $hasFilters = $categorySlug !== '' || $priceMin !== false || $priceMax !== false
 $searchSuggestions = !$invalidPriceRange && $totalProducts === 0 && $search !== '' ? catalogSearchSuggestions($pdo, $search) : [];
 $replacementProducts = [];
 $replacementLabel = '';
+$moodAlternatives = false;
 if (!$invalidPriceRange && $search !== '' && ($availableProducts === 0 || $outOfStockTitle !== null)) {
-    [$replacementProducts, $replacementLabel] = catalogRelatedSearch($pdo, $search, $series, $categorySlug, $priceMin, $priceMax, $outOfStockTitle);
+    $replacement = catalogRelatedSearch($pdo, $search, $series, $categorySlug, $priceMin, $priceMax, $outOfStockTitle);
+    [$replacementProducts, $replacementLabel] = $replacement;
+    $moodAlternatives = $replacement[2] ?? false;
 }
 $pageQuery = [];
 if ($search !== '') $pageQuery['q'] = $search;
@@ -200,6 +206,16 @@ $imagePath = static function ($image): string {
             <p class="text-secondary">Bạn có thể thử một phần tên truyện, tên tác giả hoặc tên thể loại.</p>
         <?php endif; ?>
         <a class="btn btn-outline-primary" href="index.php">Xem tất cả sách và truyện</a>
+        <?php if ($search !== ''): ?>
+            <a class="btn btn-outline-primary" href="<?= $escape('index.php?' . http_build_query(['vibe' => $search]) . '#mood-finder') ?>">Thử tìm theo cảm xúc</a>
+            <?php if ($replacementProducts === []): ?>
+                <div class="d-flex flex-wrap justify-content-center gap-2 mt-3" aria-label="Từ khóa gợi ý">
+                    <?php foreach (discoveryKeywordExamples() as $label => $example): ?>
+                        <a class="btn btn-sm btn-outline-primary" href="<?= $escape('index.php?' . http_build_query(array_replace($pageQuery, ['q' => $example]))) ?>"><?= $escape($label) ?></a>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        <?php endif; ?>
     </div>
 <?php else: ?>
     <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-3">
@@ -250,6 +266,8 @@ $imagePath = static function ($image): string {
         <h2 id="related-search-title" class="h5">Truyện liên quan đang còn hàng</h2>
         <?php if ($replacementLabel !== ''): ?>
             <p class="text-secondary">Gợi ý theo chủ đề <?= $escape($replacementLabel) ?>.</p>
+        <?php elseif ($moodAlternatives): ?>
+            <p class="text-secondary">Kho chưa có truyện khớp sát cảm xúc này. Bạn có thể thử truyện nhẹ nhàng hoặc hài hước.</p>
         <?php endif; ?>
         <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-3">
             <?php foreach ($replacementProducts as $alternative): $cover = $imagePath($alternative['image_url']); ?>
@@ -265,6 +283,7 @@ $imagePath = static function ($image): string {
                         <div class="card-body p-2">
                             <small class="text-secondary"><?= $escape($alternative['category_name']) ?></small>
                             <a class="d-block fw-semibold text-dark text-decoration-none" href="detail.php?id=<?= (int) $alternative['product_id'] ?>"><?= $escape($alternative['title']) ?></a>
+                            <?php if (!empty($alternative['reason'])): ?><small class="d-block text-secondary"><?= $escape($alternative['reason']) ?></small><?php endif; ?>
                             <small><?= number_format((int) $alternative['price'], 0, ',', '.') ?> đ · Còn hàng</small>
                         </div>
                     </article>
