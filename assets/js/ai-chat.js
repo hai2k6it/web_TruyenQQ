@@ -11,6 +11,7 @@
     const csrfToken = widget.dataset.csrf || '';
     const endpoint = widget.dataset.endpoint;
     const history = [];
+    let catalogContext = {};
     let busy = false;
 
     const addMessage = (role, text) => {
@@ -61,7 +62,7 @@
             const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ csrf_token: csrfToken, message, history: history.slice(-8) }),
+                body: JSON.stringify({ csrf_token: csrfToken, message, history: history.slice(-8), catalog_context: catalogContext }),
             });
             const responseText = await response.text();
             let data;
@@ -71,6 +72,7 @@
                 throw new Error('Máy chủ trả về lỗi PHP thay vì JSON. Kiểm tra nhật ký lỗi PHP của XAMPP.');
             }
             if (!response.ok) throw new Error(data.error || 'Chưa gửi được tin nhắn.');
+            catalogContext = { ...(data.catalog_context || catalogContext), category_picker: data.category_picker === true };
             pending.textContent = data.reply;
             messages.scrollTop = messages.scrollHeight;
             history.push({ role: 'user', content: message }, { role: 'assistant', content: data.reply });

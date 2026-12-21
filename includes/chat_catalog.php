@@ -3,6 +3,31 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/catalog_search.php';
 
+function chatFollowUpIntent(string $text): ?string
+{
+    $text = preg_replace('/([a-z])\1+/D', '$1', $text) ?? $text;
+    $text = trim(preg_replace('/^(?:ua|o|ay|the|vay)\s+|\s+(?:a|ha|nhe|nha|vay|oi)$/', '', $text) ?? $text);
+    $text = preg_replace('/\b(?:k|ko|khg|hok|hong)\b/', 'khong', $text) ?? $text;
+    if (preg_match('/^(?:con )?(?:the )?loai khac(?: (?:dau|khong|nua|nao|gi))?$|^(?:doi|goi y|cho (?:minh|toi)|xem) (?:sang )?(?:mot )?(?:the )?loai khac$/', $text)) {
+        return 'other_categories';
+    }
+    if (preg_match('/^(?:con |co |shop co |cu a hang co )?(?:nhung |cac )?the loai(?: (?:nao|gi|khac|nua|khong|dau))*$|^co nhung loai (?:sach|truyen)(?: nao)?$/', $text)) {
+        return 'categories';
+    }
+    if (preg_match('/^(?:sao )?(?:sach|truyen|ket qua|goi y) (?:it|co it)(?: (?:the|qua|thoi|sao))?$|^it (?:sach|truyen)(?: (?:the|qua|thoi|sao))?$|^(?:(?:con|co|con co) (?:sach|truyen|cuon|quyen) (?:gi|nao|khac|nua)|(?:con|co) (?:gi|nao|khac) nua|(?:goi y|cho (?:minh|toi)|xem|gui) them(?: (?:sach|truyen|cuon|quyen|vai cuon|cuon khac))?|them (?:nua|sach|truyen|cuon khac))(?: (?:nua|khac|khong))*$/', $text)) {
+        return 'more';
+    }
+    return null;
+}
+
+function chatAvailableCategories(PDO $pdo): array
+{
+    return $pdo->query("SELECT c.name, c.slug, COUNT(*) AS available
+        FROM categories c JOIN products p ON p.category_id = c.category_id
+        WHERE p.status = 'active' AND p.stock > 0
+        GROUP BY c.category_id, c.name, c.slug ORDER BY c.name")->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function chatHasPhrase(string $text, string $term): bool
 {
     if ($term === '') {

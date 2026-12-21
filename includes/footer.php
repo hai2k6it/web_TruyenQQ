@@ -97,6 +97,6 @@ unset($_SESSION['newsletter_notice']);
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= htmlspecialchars($appBasePath ?? '', ENT_QUOTES, 'UTF-8') ?>/assets/js/page-transition.js"></script>
 <script src="<?= htmlspecialchars($appBasePath ?? '', ENT_QUOTES, 'UTF-8') ?>/assets/js/theme.js" defer></script>
-<?php if (strpos(str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '')), '/admin/') === false): ?><script src="<?= htmlspecialchars($appBasePath ?? '', ENT_QUOTES, 'UTF-8') ?>/assets/js/ai-chat.js?v=conversation-1" defer></script><?php endif; ?>
+<?php if (strpos(str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '')), '/admin/') === false): ?><script src="<?= htmlspecialchars($appBasePath ?? '', ENT_QUOTES, 'UTF-8') ?>/assets/js/ai-chat.js?v=conversation-2" defer></script><?php endif; ?>
 </body>
 </html>

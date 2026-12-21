@@ -112,11 +112,110 @@ if (($history[array_key_last($history)] ?? null) === ['role' => 'user', 'content
     array_pop($history);
 }
 
+$followUp = chatFollowUpIntent($normalizedMessage);
+$context = is_array($input['catalog_context'] ?? null) ? $input['catalog_context'] : [];
+$seen = [];
+foreach (array_slice(is_array($context['seen'] ?? null) ? $context['seen'] : [], 0, 100) as $id) {
+    if (is_int($id) && $id > 0) {
+        $seen[$id] = true;
+    }
+}
+$previousQuery = is_string($context['query'] ?? null) ? mb_substr($context['query'], 0, 1200) : '';
+$categorySlug = is_string($context['category'] ?? null) ? substr($context['category'], 0, 100) : '';
+$recentCategories = array_values(array_filter(array_slice(is_array($context['categories'] ?? null) ? $context['categories'] : [], 0, 20), 'is_string'));
+$more = $followUp === 'more';
+$browse = $more && $previousQuery === '';
+$fiction = $more && (($context['fiction'] ?? false) === true || ($seen === [] && chatHasPhrase($normalizedMessage, 'truyen')));
+$queryForCatalog = $more ? $previousQuery : $message;
+if (!$more) {
+    $seen = [];
+    $categorySlug = '';
+}
+
+$respondWithCatalog = static function (string $reply, array $products, string $mode = 'catalog') use (&$queryForCatalog, &$seen, &$categorySlug, &$fiction, $recentCategories, $more): never {
+    $categories = $more ? $recentCategories : [];
+    foreach ($products as $product) {
+        $seen[(int) $product['product_id']] = true;
+        if (!empty($product['category_slug'])) {
+            $categories[] = $product['category_slug'];
+        }
+    }
+    send_chat_response([
+        'reply' => $reply,
+        'products' => chatProductCards($products),
+        'mode' => $mode,
+        'catalog_context' => [
+            'query' => $queryForCatalog,
+            'category' => $categorySlug,
+            'fiction' => $fiction,
+            'seen' => array_slice(array_keys($seen), 0, 100),
+            'categories' => array_slice(array_values(array_unique($categories)), 0, 20),
+        ],
+    ]);
+};
+
+if ($followUp === 'categories' || $followUp === 'other_categories' || ($more && count($seen) >= 100)) {
+    session_write_close();
+    require_once dirname(__DIR__, 2) . '/includes/db.php';
+    $categories = chatAvailableCategories($pdo);
+    if ($followUp === 'other_categories' || ($followUp === 'categories' && chatHasPhrase($normalizedMessage, 'nua'))) {
+        $categories = array_values(array_filter($categories, static fn (array $category): bool =>
+            !in_array($category['slug'], $recentCategories, true)));
+    }
+    $names = array_column($categories, 'name');
+    $reply = $names === []
+        ? 'Mình chưa thấy thể loại khác đang còn hàng. Bạn có thể thử tìm theo tên sách hoặc tác giả nhé.'
+        : 'Kho SmartBook đang còn sách và truyện ở các danh mục sau: ' . implode(', ', $names) . '. Bạn thử nhắn tên một danh mục để mình gợi ý nhé.';
+    send_chat_response(['reply' => $reply, 'products' => [], 'mode' => 'catalog', 'category_picker' => true]);
+}
+
+if (!$more && ($context['category_picker'] ?? false) === true && mb_strlen($message) <= 100) {
+    require_once dirname(__DIR__, 2) . '/includes/db.php';
+    $categoryQuery = preg_replace('/^(?:(?:cho (?:minh|toi)|goi y|xem|tim) )?(?:the loai )?/', '', $normalizedMessage) ?? $normalizedMessage;
+    foreach (chatAvailableCategories($pdo) as $category) {
+        if (catalogSearchKey($category['name']) === $categoryQuery) {
+            $categorySlug = $category['slug'];
+            $queryForCatalog = '';
+            $browse = true;
+            break;
+        }
+    }
+}
+
+if ($browse) {
+    session_write_close();
+    require_once dirname(__DIR__, 2) . '/includes/db.php';
+    $filters = ["p.status = 'active'", 'p.stock > 0'];
+    $parameters = [];
+    if ($categorySlug !== '') {
+        $filters[] = 'c.slug = :category';
+        $parameters['category'] = $categorySlug;
+    } elseif ($fiction) {
+        $filters[] = "c.slug NOT LIKE 'sach-%'";
+    }
+    if ($seen !== []) {
+        // IDs came from the browser and have already been restricted to positive integers.
+        $filters[] = 'p.product_id NOT IN (' . implode(',', array_keys($seen)) . ')';
+    }
+    $statement = $pdo->prepare("SELECT p.product_id, p.title, p.author, p.price, p.image_url, c.name AS category_name, c.slug AS category_slug
+        FROM products p JOIN categories c ON c.category_id = p.category_id WHERE " . implode(' AND ', $filters)
+        . ' ORDER BY p.created_at DESC, p.product_id DESC LIMIT 5');
+    $statement->execute($parameters);
+    $books = $statement->fetchAll(PDO::FETCH_ASSOC);
+    $reply = $books === []
+        ? 'Mình đã hiện hết các cuốn còn hàng trong lượt tìm này. Bạn có thể hỏi “còn thể loại nào nữa” để đổi gu nhé.'
+        : ($seen === [] ? 'Đây là một vài cuốn đang còn hàng để bạn tham khảo.' : 'Đây là những cuốn còn hàng tiếp theo, chưa xuất hiện trong các gợi ý vừa rồi.');
+    $respondWithCatalog($reply, $books);
+}
+
+if ($more) {
+    $normalizedMessage = catalogSearchKey($queryForCatalog);
+}
 [$requestedGenres, $excludedGenres, $messageFolded] = chatExtractGenres($normalizedMessage);
-$wantsCatalog = chatWantsCatalog($messageFolded, $requestedGenres);
+$wantsCatalog = $more || chatWantsCatalog($messageFolded, $requestedGenres);
 $assistantSettings = chatAssistantSettings();
 $assistantAvailable = $assistantSettings['key'] !== '' && function_exists('curl_init');
-if ($assistantAvailable && (!$wantsCatalog || $assistantSettings['provider'] === 'openai')) {
+if (!$more && $assistantAvailable && (!$wantsCatalog || $assistantSettings['provider'] === 'openai')) {
     $now = time();
     $recent = array_values(array_filter($_SESSION['chat_ai_recent'] ?? [], static fn (int $sent): bool => $sent > $now - 60));
     if (count($recent) >= 12) {
@@ -132,28 +231,37 @@ $looksLikeTitle = !chatIsOpenQuestion($messageFolded) && $requestedGenres === []
     && strlen($titleQuery) >= 3 && strlen($titleQuery) <= 80 && str_word_count($titleQuery) <= 8;
 if ($looksLikeTitle) {
     require_once dirname(__DIR__, 2) . '/includes/db.php';
-    $match = $pdo->prepare("SELECT p.product_id, p.title, p.author, p.price, p.stock, p.image_url, c.name AS category_name
+    $titleLimit = $more ? 105 : 5;
+    $match = $pdo->prepare("SELECT p.product_id, p.title, p.author, p.price, p.stock, p.image_url, c.name AS category_name, c.slug AS category_slug
         FROM products p JOIN categories c ON c.category_id = p.category_id
         WHERE p.status = 'active' AND " . catalogSearchField('p.title') . " LIKE :title ESCAPE '~'
-        ORDER BY p.stock > 0 DESC, p.product_id DESC LIMIT 5");
+        ORDER BY p.stock > 0 DESC, p.product_id DESC LIMIT $titleLimit");
     $match->execute([':title' => catalogSearchPattern($titleQuery)]);
     $titleMatches = array_values(array_filter($match->fetchAll(), static fn (array $product): bool =>
         chatHasPhrase(catalogSearchKey((string) $product['title']), $titleQuery)));
     if ($titleMatches !== []) {
-        $available = array_values(array_filter($titleMatches, static fn (array $product): bool => (int) $product['stock'] > 0));
+        $available = array_values(array_filter($titleMatches, static fn (array $product): bool =>
+            (int) $product['stock'] > 0 && !isset($seen[(int) $product['product_id']])));
         if ($available !== []) {
-            send_chat_response(['reply' => 'Mình tìm được truyện còn hàng khớp với tên bạn nhập.', 'products' => chatProductCards($available), 'mode' => 'catalog']);
+            $respondWithCatalog($more ? 'Đây là các cuốn còn hàng khác khớp với tên bạn nhập.' : 'Mình tìm được truyện còn hàng khớp với tên bạn nhập.', array_slice($available, 0, 5));
         }
         require_once dirname(__DIR__, 2) . '/includes/recommendations.php';
         $alternatives = recommendAvailableProducts($pdo, (int) $titleMatches[0]['product_id']);
+        if ($more) {
+            $alternatives = array_values(array_filter($alternatives, static fn (array $product): bool => !isset($seen[(int) $product['product_id']])));
+            $reply = $alternatives === []
+                ? 'Mình chưa tìm thêm được cuốn tương tự còn hàng. Bạn có thể hỏi “còn thể loại nào nữa” để xem các danh mục khác.'
+                : 'Mình tìm được vài cuốn tương tự đang còn hàng để bạn tham khảo.';
+            $respondWithCatalog($reply, array_slice($alternatives, 0, 5));
+        }
         $reply = 'Mình tìm thấy cuốn bạn hỏi, nhưng hiện đã hết hàng.';
         if ($alternatives !== []) {
             $reply .= ' Sau thẻ của cuốn đó là các gợi ý tương tự đang còn hàng.';
         }
-        send_chat_response(['reply' => $reply, 'products' => chatProductCards([$titleMatches[0], ...array_slice($alternatives, 0, 4)]), 'mode' => 'catalog']);
+        $respondWithCatalog($reply, [$titleMatches[0], ...array_slice($alternatives, 0, 4)]);
     }
     if (!$assistantAvailable && !$wantsCatalog && substr_count($titleQuery, ' ') <= 2) {
-        send_chat_response(['reply' => 'Mình chưa tìm thấy tên này trong kho. Bạn gửi thêm tên đầy đủ, tác giả hoặc thể loại nhé.', 'products' => [], 'mode' => 'catalog']);
+        $respondWithCatalog('Mình chưa tìm thấy tên này trong kho. Bạn gửi thêm tên đầy đủ, tác giả hoặc thể loại nhé.', []);
     }
 }
 
@@ -284,6 +392,9 @@ $catalog = $pdo->query("SELECT p.product_id, p.title, p.author, p.description, p
 $rankedProducts = [];
 $allowEitherGenre = count($requestedGenres) > 1 && chatHasPhrase($messageFolded, 'hoac');
 foreach ($catalog as $product) {
+    if (isset($seen[(int) $product['product_id']])) {
+        continue;
+    }
     if ($searchTerms === [] && $requestedGenres === []) {
         break;
     }
@@ -330,6 +441,13 @@ foreach ($catalog as $product) {
 usort($rankedProducts, static fn (array $a, array $b): int => [$b['_genre_relevance'], $b['_relevance']] <=> [$a['_genre_relevance'], $a['_relevance']]);
 $matchedProducts = array_slice($rankedProducts, 0, 5);
 
+if ($more) {
+    $reply = $matchedProducts === []
+        ? 'Mình chưa tìm thêm được cuốn còn hàng phù hợp với yêu cầu trước. Bạn có thể hỏi “còn thể loại nào nữa” để đổi gu nhé.'
+        : 'Đây là các cuốn còn hàng khác phù hợp với yêu cầu trước, chưa xuất hiện trong những gợi ý vừa rồi.';
+    $respondWithCatalog($reply, $matchedProducts);
+}
+
 $assistantReply = '';
 $aiMode = 'catalog';
 if ($assistantAvailable && $assistantSettings['provider'] === 'openai') {
@@ -365,4 +483,4 @@ if ($assistantReply === '') {
     }
 }
 
-send_chat_response(['reply' => $assistantReply, 'products' => chatProductCards($matchedProducts), 'mode' => $aiMode]);
+$respondWithCatalog($assistantReply, $matchedProducts, $aiMode);
