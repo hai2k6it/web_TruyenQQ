@@ -218,7 +218,7 @@ $imagePath = static function ($image): string {
         <?php endif; ?>
     </div>
 <?php else: ?>
-    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-3">
+    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-5 g-3">
         <?php foreach ($products as $product): ?>
             <?php $src = $imagePath($product['image_url']); ?>
             <div class="col">
